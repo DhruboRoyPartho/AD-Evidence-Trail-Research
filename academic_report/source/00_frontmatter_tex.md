@@ -74,7 +74,7 @@ Date: ____________________
 The research project report titled **"Patient-Anchored Knowledge Graph Grounding for Auditable, Claim-Level Alzheimer's Disease Diagnostic Explanations"**, submitted by **Dhrubo Roy Partho** (Student ID: **2111077131**) to the Department of Information and Communication Engineering, University of Rajshahi, has been examined and is hereby approved as satisfying the requirements of the course **ICE4252 — Research Project**.
 
 | Role | Name | Signature | Date |
-|---|---|---|---|
+|-----------------|---------------------------|-------------------------|-------------------------|
 | Supervisor | MD. GOLAM RASHED, Professor, Dept. of ICE, University of Rajshahi | ________________ | ________________ |
 | Head of the Department | | ________________ | ________________ |
 
@@ -134,7 +134,7 @@ On the corrected, fully-audited pipeline, the Full Pipeline condition achieves n
 ## List of Abbreviations {.unnumbered}
 
 | Abbreviation | Meaning |
-|---|---|
+|-------------------|-----------------------------------------------------|
 | AD | Alzheimer's Disease |
 | AUROC | Area Under the Receiver Operating Characteristic Curve |
 | CDR | Clinical Dementia Rating |

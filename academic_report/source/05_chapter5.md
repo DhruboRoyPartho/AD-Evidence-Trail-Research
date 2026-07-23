@@ -17,7 +17,7 @@ Tables 5.1 and 5.2 report the aggregated metrics under label-visible and label-w
 **Table 5.1 — Baseline-ladder results, label-visible mode (n = 50)**
 
 | Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC | 95% CI |
-|---|---:|---|---:|---:|---:|---:|---:|---|
+|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|
 | LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.640 | 0.933 | [0.870, 0.985] |
 | Vanilla-RAG | 0.340 | [0.21, 0.47] | 0.060 | 0.660 | 0.310 | 0.640 | 0.655 | [0.527, 0.777] |
 | **Full Pipeline** | **0.360** | [0.22, 0.50] | **0.330** | 0.640 | 0.191 | 0.640 | 0.850 | [0.764, 0.932] |
@@ -25,7 +25,7 @@ Tables 5.1 and 5.2 report the aggregated metrics under label-visible and label-w
 **Table 5.2 — Baseline-ladder results, label-withheld (strict) mode (n = 50)**
 
 | Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC | 95% CI |
-|---|---:|---|---:|---:|---:|---:|---:|---|
+|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|
 | LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.680 | 0.500 | [0.500, 0.500] |
 | Vanilla-RAG | 0.310 | [0.18, 0.45] | 0.030 | 0.690 | 0.285 | 0.680 | 0.608 | [0.470, 0.738] |
 | **Full Pipeline** | **0.320** | [0.20, 0.46] | 0.220 | 0.680 | 0.123 | 0.680 | 0.500 | [0.500, 0.500] |
@@ -51,7 +51,7 @@ The headline groundedness numbers (Table 5.1: 0.36 citation, 0.33 entity for Ful
 **Table 5.4 — Groundedness conditional on evidence availability (label-visible mode)**
 
 | Condition | n (evidence available) | Citation groundedness | Entity groundedness |
-|---|---:|---:|---:|
+|---------------|-----------------:|-------------------:|-------------------:|
 | Vanilla-RAG | 18 | 0.944 | 0.167 |
 | **Full Pipeline** | 18 | **1.000** | **0.917** |
 
@@ -64,7 +64,7 @@ Table 5.1 shows Full Pipeline's citation groundedness (0.360) numerically exceed
 **Table 5.3 — Paired-bootstrap significance check, Full Pipeline − Vanilla-RAG (2,000 resamples, seed = 42)**
 
 | Metric | Mode | Mean difference | 95% CI of difference | Distinguishable from zero? |
-|---|---|---:|---|:---:|
+|-------------------|------------|-----------------:|-----------------|:------------------------:|
 | Citation groundedness | Visible | +0.020 | [0.000, 0.050] | **No** |
 | Citation groundedness | Strict | +0.010 | [0.000, 0.030] | **No** |
 | Entity groundedness | Visible | +0.270 | [0.160, 0.380] | **Yes** |
@@ -85,7 +85,7 @@ The pipeline and its evaluation code were subjected to seven rounds of independe
 **Table 5.5 — Summary of the seven independent audit rounds**
 
 | Round | Focus | Key finding |
-|---:|---|---|
+|----------:|---------------------|-------------------------------------------------|
 | 1 | Structural check: fresh-environment run, data/LLM-call authenticity, mocking search | Passed structurally; flagged for deeper metric-level scrutiny |
 | 2 | Metric computation and graph density | Groundedness measured citation-tag presence, not factual accuracy; Vanilla-RAG's scoring silently filtered failing sentences before scoring; the "2-hop" PrimeKG subgraph was ~ 50% of all PrimeKG edges; n = 3 evaluation had no statistical power |
 | 3 | Remediation of Round 2 | Entity-groundedness metric added; Vanilla-RAG filtering leak removed; hub pruning + relation allowlist reduced the subgraph from 4.09M to 20,988 edges; evaluation rescaled to n = 50 |

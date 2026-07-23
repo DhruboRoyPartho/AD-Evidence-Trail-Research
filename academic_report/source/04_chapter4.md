@@ -15,7 +15,7 @@ The codebase totals approximately 5,700 lines of Python across 23 source files, 
 **Table 4.1 — Software and hardware requirements**
 
 | Requirement | Specification |
-|---|---|
+|------------------|-----------------------------------------------|
 | Language | Python 3.10+ |
 | Environment isolation | Plain `venv` (no conda, no Docker) |
 | Graph library | `networkx` >= 3.3 (in-memory `MultiDiGraph`, no graph database) |
@@ -36,7 +36,7 @@ PrimeKG is distributed as two CSV files (`kg.csv`, `nodes.csv`) totalling roughl
 **Table 4.2 — Knowledge-graph construction statistics**
 
 | Stage | Nodes | Edges | Notes |
-|---|---:|---:|---|
+|----------------------|------------:|---------------:|-----------------------------|
 | Raw PrimeKG | 129,375 | 8,100,498 | `kg.csv` + `nodes.csv` |
 | 2-hop AD ego-graph, allowlisted + hub-pruned (> 500) | 5,435 | 20,988 | `ad_subgraph.gpickle` |
 | DALK triples, deduplicated | — | 196,294 unique | From 302,634 raw (train.txt + extracted JSON) |
@@ -51,7 +51,7 @@ Three OASIS-derived tabular datasets are supported behind a single internal `Pat
 **Table 4.3 — Patient dataset summary**
 
 | Dataset | Rows | Schema highlights | Role |
-|---|---:|---|---|
+|---------------------------------|--------:|--------------------------|-----------------------|
 | `alzheimer.csv` | 373 | Group, M/F, Age, EDUC, SES, MMSE, CDR, eTIV, nWBV, ASF | Primary evaluation cohort (n = 50 sampled) |
 | `oasis_cross-sectional.csv` | 436 | ID, M/F, Hand, Age, Educ, SES, MMSE, CDR, eTIV, nWBV, ASF, Delay | No `Group` column — label derived from CDR >= 1.0 |
 | `oasis_longitudinal.csv` | 373 | Subject ID, MRI ID, Group, Visit, MR Delay, ... | Multiple visits per subject; each visit treated as one record |
@@ -72,7 +72,7 @@ Field mapping onto the knowledge graph follows the precision-over-coverage princ
 **Table 4.4 — Retrieval hyperparameters**
 
 | Hyperparameter | Value | Description |
-|---|---:|---|
+|-------------------------|----------:|----------------------------------------------|
 | `hop` | 4 | Maximum path length from the patient node |
 | `top_n` | 10 | Maximum ranked paths returned per patient |
 | `alpha` | 0.7 | Embedding-similarity weight in the composite score (Section 3.4) |

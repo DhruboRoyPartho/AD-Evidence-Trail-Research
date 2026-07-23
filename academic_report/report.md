@@ -66,7 +66,7 @@ The work presented in this report is the original contribution of the student, c
 The research project report titled **"Patient-Anchored Knowledge Graph Grounding for Auditable, Claim-Level Alzheimer's Disease Diagnostic Explanations"**, submitted by **Dhrubo Roy Partho** (Student ID: **2111077131**) to the Department of Information and Communication Engineering, University of Rajshahi, has been examined and is hereby approved as satisfying the requirements of the course **ICE4252 — Research Project**.
 
 | Role | Name | Signature | Date |
-|---|---|---|---|
+|-----------------|---------------------------|-------------------------|-------------------------|
 | Supervisor | MD. GOLAM RASHED, Professor, Dept. of ICE, University of Rajshahi | ________________ | ________________ |
 | Head of the Department | | ________________ | ________________ |
 
@@ -150,7 +150,7 @@ On the corrected, fully-audited pipeline, the Full Pipeline condition achieves n
 ## List of Abbreviations {.unnumbered}
 
 | Abbreviation | Meaning |
-|---|---|
+|-------------------|-----------------------------------------------------|
 | AD | Alzheimer's Disease |
 | AUROC | Area Under the Receiver Operating Characteristic Curve |
 | CDR | Clinical Dementia Rating |
@@ -322,7 +322,7 @@ Table 2.1 positions this project against the systems reviewed above along the th
 **Table 2.1 — Comparative positioning against related systems**
 
 | System | Patient-level anchoring | Claim-level provenance before generation | Deterministic (non-learned) verification | Primary output |
-|---|:---:|:---:|:---:|---|
+|--------------|:------------------:|:-------------------:|:---------------------:|-------------------------|
 | PrimeKG [1] | — | — | — | Structured KG (data resource, not a reasoning system) |
 | DALK [3] | No | No | No | Free-text answers to general AD questions |
 | PRISM-ML [4] | Partial (multi-omics/EHR input) | No | No | Ranked drug-repurposing candidates |
@@ -429,7 +429,7 @@ The evidence-strength tiering rule (Table 3.1) is deliberately simple and fully 
 **Table 3.1 — Evidence-strength tiering rule**
 
 | `source_type` | `evidence_strength` | Rationale |
-|---|---|---|
+|------------------------|--------------------------|--------------------------------------|
 | `curated_db` (PrimeKG) | strong | Curated, peer-reviewed database entry |
 | `literature` (DALK) | moderate | Literature-extracted, not database-curated |
 | `patient_derived` | weak | Derived from a single patient's tabular attribute via a fixed lookup rule |
@@ -462,7 +462,7 @@ The verification pass is the pipeline's hallucination firewall, and its defining
 **Table 3.2 — Groundedness and verification metric definitions**
 
 | Metric | Definition |
-|---|---|
+|---------------------|----------------------------------------------------|
 | Citation groundedness | Fraction of sentences whose `claim_ids` are non-empty and fully resolve to the retrieved claim set |
 | Entity groundedness | Condition-agnostic check: fraction of sentences whose text contains both the subject and object entity names of at least one candidate-pool claim, regardless of citation format |
 | Hallucination rate | $1 - \text{citation groundedness}$ |
@@ -521,7 +521,7 @@ The codebase totals approximately 5,700 lines of Python across 23 source files, 
 **Table 4.1 — Software and hardware requirements**
 
 | Requirement | Specification |
-|---|---|
+|------------------|-----------------------------------------------|
 | Language | Python 3.10+ |
 | Environment isolation | Plain `venv` (no conda, no Docker) |
 | Graph library | `networkx` >= 3.3 (in-memory `MultiDiGraph`, no graph database) |
@@ -542,7 +542,7 @@ PrimeKG is distributed as two CSV files (`kg.csv`, `nodes.csv`) totalling roughl
 **Table 4.2 — Knowledge-graph construction statistics**
 
 | Stage | Nodes | Edges | Notes |
-|---|---:|---:|---|
+|----------------------|------------:|---------------:|-----------------------------|
 | Raw PrimeKG | 129,375 | 8,100,498 | `kg.csv` + `nodes.csv` |
 | 2-hop AD ego-graph, allowlisted + hub-pruned (> 500) | 5,435 | 20,988 | `ad_subgraph.gpickle` |
 | DALK triples, deduplicated | — | 196,294 unique | From 302,634 raw (train.txt + extracted JSON) |
@@ -557,7 +557,7 @@ Three OASIS-derived tabular datasets are supported behind a single internal `Pat
 **Table 4.3 — Patient dataset summary**
 
 | Dataset | Rows | Schema highlights | Role |
-|---|---:|---|---|
+|---------------------------------|--------:|--------------------------|-----------------------|
 | `alzheimer.csv` | 373 | Group, M/F, Age, EDUC, SES, MMSE, CDR, eTIV, nWBV, ASF | Primary evaluation cohort (n = 50 sampled) |
 | `oasis_cross-sectional.csv` | 436 | ID, M/F, Hand, Age, Educ, SES, MMSE, CDR, eTIV, nWBV, ASF, Delay | No `Group` column — label derived from CDR >= 1.0 |
 | `oasis_longitudinal.csv` | 373 | Subject ID, MRI ID, Group, Visit, MR Delay, ... | Multiple visits per subject; each visit treated as one record |
@@ -578,7 +578,7 @@ Field mapping onto the knowledge graph follows the precision-over-coverage princ
 **Table 4.4 — Retrieval hyperparameters**
 
 | Hyperparameter | Value | Description |
-|---|---:|---|
+|-------------------------|----------:|----------------------------------------------|
 | `hop` | 4 | Maximum path length from the patient node |
 | `top_n` | 10 | Maximum ranked paths returned per patient |
 | `alpha` | 0.7 | Embedding-similarity weight in the composite score (Section 3.4) |
@@ -623,7 +623,7 @@ Tables 5.1 and 5.2 report the aggregated metrics under label-visible and label-w
 **Table 5.1 — Baseline-ladder results, label-visible mode (n = 50)**
 
 | Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC | 95% CI |
-|---|---:|---|---:|---:|---:|---:|---:|---|
+|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|
 | LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.640 | 0.933 | [0.870, 0.985] |
 | Vanilla-RAG | 0.340 | [0.21, 0.47] | 0.060 | 0.660 | 0.310 | 0.640 | 0.655 | [0.527, 0.777] |
 | **Full Pipeline** | **0.360** | [0.22, 0.50] | **0.330** | 0.640 | 0.191 | 0.640 | 0.850 | [0.764, 0.932] |
@@ -631,7 +631,7 @@ Tables 5.1 and 5.2 report the aggregated metrics under label-visible and label-w
 **Table 5.2 — Baseline-ladder results, label-withheld (strict) mode (n = 50)**
 
 | Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC | 95% CI |
-|---|---:|---|---:|---:|---:|---:|---:|---|
+|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|
 | LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.680 | 0.500 | [0.500, 0.500] |
 | Vanilla-RAG | 0.310 | [0.18, 0.45] | 0.030 | 0.690 | 0.285 | 0.680 | 0.608 | [0.470, 0.738] |
 | **Full Pipeline** | **0.320** | [0.20, 0.46] | 0.220 | 0.680 | 0.123 | 0.680 | 0.500 | [0.500, 0.500] |
@@ -657,7 +657,7 @@ The headline groundedness numbers (Table 5.1: 0.36 citation, 0.33 entity for Ful
 **Table 5.4 — Groundedness conditional on evidence availability (label-visible mode)**
 
 | Condition | n (evidence available) | Citation groundedness | Entity groundedness |
-|---|---:|---:|---:|
+|---------------|-----------------:|-------------------:|-------------------:|
 | Vanilla-RAG | 18 | 0.944 | 0.167 |
 | **Full Pipeline** | 18 | **1.000** | **0.917** |
 
@@ -670,7 +670,7 @@ Table 5.1 shows Full Pipeline's citation groundedness (0.360) numerically exceed
 **Table 5.3 — Paired-bootstrap significance check, Full Pipeline − Vanilla-RAG (2,000 resamples, seed = 42)**
 
 | Metric | Mode | Mean difference | 95% CI of difference | Distinguishable from zero? |
-|---|---|---:|---|:---:|
+|-------------------|------------|-----------------:|-----------------|:------------------------:|
 | Citation groundedness | Visible | +0.020 | [0.000, 0.050] | **No** |
 | Citation groundedness | Strict | +0.010 | [0.000, 0.030] | **No** |
 | Entity groundedness | Visible | +0.270 | [0.160, 0.380] | **Yes** |
@@ -691,7 +691,7 @@ The pipeline and its evaluation code were subjected to seven rounds of independe
 **Table 5.5 — Summary of the seven independent audit rounds**
 
 | Round | Focus | Key finding |
-|---:|---|---|
+|----------:|---------------------|-------------------------------------------------|
 | 1 | Structural check: fresh-environment run, data/LLM-call authenticity, mocking search | Passed structurally; flagged for deeper metric-level scrutiny |
 | 2 | Metric computation and graph density | Groundedness measured citation-tag presence, not factual accuracy; Vanilla-RAG's scoring silently filtered failing sentences before scoring; the "2-hop" PrimeKG subgraph was ~ 50% of all PrimeKG edges; n = 3 evaluation had no statistical power |
 | 3 | Remediation of Round 2 | Entity-groundedness metric added; Vanilla-RAG filtering leak removed; hub pruning + relation allowlist reduced the subgraph from 4.09M to 20,988 edges; evaluation rescaled to n = 50 |
@@ -820,5 +820,3 @@ The bootstrap confidence-interval routine (Section 3.8) and the deterministic ve
 # Appendix C: Ethical and Data-Use Statement
 
 All datasets used in this project (PrimeKG, DALK's literature knowledge graph, and the OASIS-derived tabular patient data) are publicly and freely available for research use under their respective terms. No real-world patient-identifiable information is processed by this pipeline: the OASIS-derived data used here is de-identified tabular data distributed for research purposes. This project does not make, and explicitly disclaims, any clinical diagnostic claim; every explanation the pipeline produces is a research artefact evaluated under the limitations stated in Chapter 5, Section 5.8, not a validated clinical output.
-
-

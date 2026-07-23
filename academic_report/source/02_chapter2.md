@@ -33,7 +33,7 @@ Table 2.1 positions this project against the systems reviewed above along the th
 **Table 2.1 — Comparative positioning against related systems**
 
 | System | Patient-level anchoring | Claim-level provenance before generation | Deterministic (non-learned) verification | Primary output |
-|---|:---:|:---:|:---:|---|
+|--------------|:------------------:|:-------------------:|:---------------------:|-------------------------|
 | PrimeKG [1] | — | — | — | Structured KG (data resource, not a reasoning system) |
 | DALK [3] | No | No | No | Free-text answers to general AD questions |
 | PRISM-ML [4] | Partial (multi-omics/EHR input) | No | No | Ranked drug-repurposing candidates |

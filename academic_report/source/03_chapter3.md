@@ -90,7 +90,7 @@ The evidence-strength tiering rule (Table 3.1) is deliberately simple and fully 
 **Table 3.1 — Evidence-strength tiering rule**
 
 | `source_type` | `evidence_strength` | Rationale |
-|---|---|---|
+|------------------------|--------------------------|--------------------------------------|
 | `curated_db` (PrimeKG) | strong | Curated, peer-reviewed database entry |
 | `literature` (DALK) | moderate | Literature-extracted, not database-curated |
 | `patient_derived` | weak | Derived from a single patient's tabular attribute via a fixed lookup rule |
@@ -123,7 +123,7 @@ The verification pass is the pipeline's hallucination firewall, and its defining
 **Table 3.2 — Groundedness and verification metric definitions**
 
 | Metric | Definition |
-|---|---|
+|---------------------|----------------------------------------------------|
 | Citation groundedness | Fraction of sentences whose `claim_ids` are non-empty and fully resolve to the retrieved claim set |
 | Entity groundedness | Condition-agnostic check: fraction of sentences whose text contains both the subject and object entity names of at least one candidate-pool claim, regardless of citation format |
 | Hallucination rate | $1 - \text{citation groundedness}$ |
