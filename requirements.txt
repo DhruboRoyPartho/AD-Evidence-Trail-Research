@@ -1,0 +1,14 @@
+networkx>=3.3
+pandas>=2.2
+numpy>=1.26
+tqdm>=4.66
+
+# Added in M3 (retrieval):
+sentence-transformers>=2.7
+
+# Added in M5 (composition):
+ollama>=0.2
+
+# Added in M6 (evaluation):
+scikit-learn>=1.5
+matplotlib>=3.8
