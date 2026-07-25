@@ -51,6 +51,22 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL = "medgemma:4b"
 DEFAULT_GRAPH = REPO_ROOT / "data" / "primekg" / "ad_subgraph_anchored.gpickle"
 
+# ── Diagnostic scoring rubric (shared across ALL baseline conditions) ─────────
+# The diagnosis/risk_score must reflect the patient's own clinical measurements,
+# not a fixed placeholder. Early versions of every prompt template carried a
+# literal example value ("risk_score": 0.85); the small model copied it verbatim
+# for every patient, collapsing diagnostic AUROC to chance (0.50) whenever the
+# label-correlated CDR field was withheld. This rubric is applied IDENTICALLY to
+# LLM-only, Vanilla-RAG, and Full-Pipeline so the conditions differ only in their
+# *evidence* channel, never in their diagnostic instruction. The guidance encodes
+# only standard clinical knowledge about MMSE/nWBV — the same non-withheld fields
+# every condition already sees — and never the label (Group) or its proxy (CDR).
+_RISK_SCORING_GUIDANCE = """\
+Diagnostic scoring guidance (base the score on THIS patient's numbers, never a fixed default):
+- MMSE (Mini-Mental State Examination, 0–30): 24–30 ~ normal, 18–23 ~ mild impairment, below 18 ~ moderate-to-severe. LOWER MMSE ⇒ HIGHER Alzheimer's risk.
+- nWBV (normalized whole-brain volume): LOWER values indicate more brain atrophy ⇒ HIGHER risk.
+- Combine these into a calibrated risk_score in [0.0, 1.0]; set "diagnosis" to "positive" when risk is high, "negative" when low. The score MUST vary with the patient's MMSE/nWBV — do not output a constant."""
+
 # Prompt template — the JSON schema is explicit so the model can't produce
 # untagged prose even if it tries.
 _PROMPT_TEMPLATE = """\
@@ -68,14 +84,16 @@ Patient summary: {patient_summary}
 Evidence claims (cite ONLY IDs from this list):
 {claims_block}
 
+{risk_scoring_guidance}
+
 Respond with this exact JSON schema:
 {{
   "sentences": [
     {{"text": "<one factual sentence>", "claim_ids": ["C0001"]}},
     {{"text": "<another sentence>",    "claim_ids": ["C0002", "C0003"]}}
   ],
-  "diagnosis": "positive",
-  "risk_score": 0.85
+  "diagnosis": "<positive or negative>",
+  "risk_score": <computed float 0.0-1.0>
 }}
 
 Rules for the JSON:
@@ -83,7 +101,7 @@ Rules for the JSON:
 - "text": one sentence only, no trailing newline.
 - "claim_ids": non-empty list of IDs from the claims above.
 - "diagnosis": strictly "positive" (high risk of AD) or "negative" (low risk).
-- "risk_score": float between 0.0 and 1.0.
+- "risk_score": float between 0.0 and 1.0, computed per the scoring guidance above.
 - Produce 2–4 sentences total.
 - Do not add any keys other than the three requested above.\
 """
@@ -173,6 +191,7 @@ def build_prompt(
     return _PROMPT_TEMPLATE.format(
         patient_summary=patient_summary,
         claims_block=claims_block,
+        risk_scoring_guidance=_RISK_SCORING_GUIDANCE,
     )
 
 

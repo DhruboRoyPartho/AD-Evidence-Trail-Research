@@ -106,11 +106,11 @@ Finally, I acknowledge the creators and maintainers of the open datasets, models
 
 ## Abstract {.unnumbered}
 
-Large language models (LLMs) can produce fluent clinical explanations, but free-text generation offers no way to verify which parts of an explanation are actually supported by evidence and which are hallucinated. This project addresses that gap for Alzheimer's disease (AD) diagnostic explanation by building a pipeline in which a patient's clinical attributes are anchored as first-class nodes into a combined biomedical knowledge graph (PrimeKG merged with DALK's AD-literature knowledge graph), evidence paths are retrieved and converted into deterministic, source-cited **Claim** objects *before* any language generation occurs, a locally-run LLM (`medgemma:4b`, via Ollama) composes an explanation strictly from that claim set with every sentence tagged to the claim(s) it relies on, and a deterministic verification pass checks every citation against the retrieved claim set — a hallucination firewall implemented as plain claim-ID set membership rather than a trained classifier.
+Large language models (LLMs) produce fluent clinical explanations, but free text offers no way to tell which sentences are genuinely supported by evidence and which are hallucinated. This project addresses that gap for Alzheimer's disease (AD) diagnostic explanation. A patient's clinical attributes are anchored as first-class nodes into a combined biomedical knowledge graph (PrimeKG merged with DALK's AD-literature graph); the retrieved evidence is materialised as deterministic, source-cited **Claim** objects *before* any text is generated; a locally-run LLM (`medgemma:4b`) then composes an explanation strictly from that claim set, tagging every sentence with the claims it uses; and a deterministic verification pass checks each citation by plain set membership — a hallucination firewall that requires no trained classifier.
 
-The system was evaluated against an LLM-only baseline and a Vanilla-RAG baseline (retrieved text without claim structure) across 50 patients drawn from OASIS-derived tabular data, under both a label-visible prompt and a label-withheld ("strict") prompt designed to test whether the pipeline's apparent diagnostic accuracy depends on a label-correlated clinical field (CDR) rather than genuine graph-grounded reasoning. The implementation and its evaluation code were subjected to seven rounds of independent adversarial audit; the audit process itself is reported as part of the results, because it surfaced defects — including an incomplete label-withholding mechanism and a knowledge-graph merge step that had silently never executed — that would otherwise have gone unnoticed and materially changed the reported findings.
+The system was evaluated against LLM-only and Vanilla-RAG baselines over 50 OASIS-derived patients, under both a label-visible and a label-withheld ("strict") prompt, and its code was subjected to eight rounds of independent adversarial audit that are reported in full as part of the results.
 
-On the corrected, fully-audited pipeline, the Full Pipeline condition achieves near-perfect citation and entity groundedness on the subset of patients for whom the knowledge graph could supply any evidence at all (citation groundedness 1.00, entity groundedness 0.92, versus 0.94 and 0.17 for Vanilla-RAG on the same subset), while its apparent diagnostic AUROC (0.85 under the label-visible prompt) collapses to chance (0.50) once the label-correlated field is genuinely excluded — confirming that the pipeline's diagnostic accuracy, as currently constituted, is not evidence of independent reasoning over graph evidence. A statistically-grounded comparison (paired bootstrap resampling over the 50-patient cohort) shows that the Full Pipeline's citation-groundedness advantage over Vanilla-RAG is not distinguishable from noise at this sample size, while its entity-groundedness advantage is. These results support the core claim-level auditability contribution of this work while explicitly qualifying its diagnostic-accuracy and coverage claims, consistent with the project's stated aim of building a system whose limitations, not only its strengths, are traceable.
+When the knowledge graph supplies any evidence, the Full Pipeline's citation groundedness is perfect (1.00) and its entity groundedness (0.90) more than doubles Vanilla-RAG's (0.38) on the same patients. The diagnostic findings are deliberately qualified: the LLM's high label-visible AUROC (0.92) is largely leakage of the label-correlated CDR field and falls to 0.70 once CDR is withheld, whereas a deterministic MMSE/nWBV score gives a leakage-proof AUROC of 0.79. A paired-bootstrap test confirms the pipeline's entity-groundedness advantage over Vanilla-RAG but not its citation-groundedness advantage at this sample size. The outcome is a system whose limitations, not only its strengths, are traceable.
 
 **Keywords:** Retrieval-Augmented Generation, Knowledge Graphs, Alzheimer's Disease, Large Language Models, Hallucination Detection, Explainable AI, PrimeKG, Claim Verification, Patient-Level Reasoning, Auditable Machine Learning.
 
@@ -178,8 +178,8 @@ On the corrected, fully-audited pipeline, the Full Pipeline condition achieves n
 - Figure 4.1 — Software Module Interaction Diagram
 - Figure 5.1 — Baseline-Ladder Evaluation Workflow
 - Figure 5.2 — Citation and Entity Groundedness, Hallucination Rate, and Coverage by Condition
-- Figure 5.3 — Diagnostic AUROC: Label-Visible versus Label-Withheld Prompting
-- Figure 5.4 — Representative Evidence-Trail Diagram (Patient row_0025)
+- Figure 5.3 — Diagnostic AUROC by Condition: LLM (Label-Visible vs. Withheld) versus Deterministic MMSE/nWBV Score
+- Figure 5.4 — Representative Evidence-Trail Diagram (Patient row_0035)
 
 ## List of Tables {.unnumbered}
 
@@ -194,7 +194,7 @@ On the corrected, fully-audited pipeline, the Full Pipeline condition achieves n
 - Table 5.2 — Baseline-Ladder Results, Label-Withheld (Strict) Mode (n = 50)
 - Table 5.3 — Paired-Bootstrap Significance Check, Full Pipeline vs. Vanilla-RAG
 - Table 5.4 — Groundedness Conditional on Evidence Availability
-- Table 5.5 — Summary of the Seven Independent Audit Rounds
+- Table 5.5 — Summary of the Eight Independent Audit Rounds
 
 *(Both lists above are plain, complete, and accurate; they are not live Word fields with automatic page numbers — see `academic_report/README.md` for how to convert them into an auto-numbering Word field if you want that.)*
 

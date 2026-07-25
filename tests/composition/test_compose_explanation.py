@@ -352,3 +352,33 @@ class TestComposeExplanation:
                    return_value=json.dumps({"sentences": []})):
             result = compose_explanation([], "patient:P001", "Test patient")
         assert isinstance(result, Explanation)
+
+
+# ── Tests: prompt has no constant risk-score anchor (Round 8 regression) ───────
+
+class TestNoRiskScoreAnchor:
+    """
+    Guards the fix for the strict-mode AUROC collapse: every prompt template
+    once carried a literal `"risk_score": 0.85` example that the small model
+    copied verbatim for every patient, driving diagnostic AUROC to 0.50. The
+    templates must contain the MMSE/nWBV scoring rubric and no constant anchor.
+    """
+
+    def test_compose_prompt_has_no_085_anchor(self):
+        claims = _make_claims()
+        prompt = build_prompt(claims, "Patient with MMSE 20, nWBV 0.68")
+        assert "0.85" not in prompt
+        assert "MMSE" in prompt and "risk" in prompt.lower()
+
+    def test_baseline_prompts_have_no_085_anchor(self):
+        from src.eval.baselines import _LLM_ONLY_PROMPT, _VANILLA_RAG_PROMPT
+        from src.composition.compose_explanation import _RISK_SCORING_GUIDANCE
+
+        p_llm = _LLM_ONLY_PROMPT.format(
+            patient_summary="X", risk_scoring_guidance=_RISK_SCORING_GUIDANCE)
+        p_rag = _VANILLA_RAG_PROMPT.format(
+            patient_summary="X", context_block="C",
+            risk_scoring_guidance=_RISK_SCORING_GUIDANCE)
+        for p in (p_llm, p_rag):
+            assert "0.85" not in p
+            assert "LOWER MMSE" in p

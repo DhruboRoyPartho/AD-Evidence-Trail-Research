@@ -135,9 +135,9 @@ def _summary_table_block(title: str, tables: dict) -> list[str]:
         f"### {title}",
         "",
         "| Condition | N | Grounded (cit) | 95% CI | Grounded (ent) | "
-        "Hallucination | Coverage | No-Evidence | AUROC | 95% CI | "
-        "Sensitivity | Specificity |",
-        "|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|",
+        "Hallucination | Coverage | No-Evidence | AUROC (LLM) | 95% CI | "
+        "AUROC (det) | Sensitivity | Specificity |",
+        "|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|",
     ]
     for cond in CONDITIONS:
         t = tables[cond]
@@ -151,6 +151,7 @@ def _summary_table_block(title: str, tables: dict) -> list[str]:
             f"| {_fmt(t.mean_no_evidence_rate)} "
             f"| {_fmt(t.auroc)} "
             f"| {_fmt_ci(t.auroc_ci)} "
+            f"| {_fmt(t.auroc_deterministic)} "
             f"| {_fmt(t.sensitivity)} "
             f"| {_fmt(t.specificity)} |"
         )
@@ -248,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
         "no_evidence_rate",
         "predicted_diagnosis_visible", "predicted_risk_score_visible",
         "predicted_diagnosis_strict", "predicted_risk_score_strict",
+        "deterministic_risk_score",
     ]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -272,6 +274,9 @@ def main(argv: list[str] | None = None) -> int:
                     "predicted_risk_score_visible": rv.predicted_risk_score,
                     "predicted_diagnosis_strict": rs.predicted_diagnosis,
                     "predicted_risk_score_strict": rs.predicted_risk_score,
+                    # deterministic score depends only on patient MMSE/nWBV,
+                    # so it is identical in visible and strict modes.
+                    "deterministic_risk_score": rv.deterministic_risk_score,
                 })
     log.info("Wrote %s", csv_path)
 

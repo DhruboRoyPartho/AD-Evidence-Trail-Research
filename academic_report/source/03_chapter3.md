@@ -140,6 +140,18 @@ where $c_i$ is the set of claim IDs cited by sentence $i$ and $V$ is the set of 
 
 Cited claims that pass verification are further rolled up into a coarse confidence label (high / medium / low) via the mean `evidence_strength` weight (Section 3.4) of the claims actually cited — a lightweight aggregation step, not a separate model.
 
+### 3.7.1 Deterministic Diagnostic Risk Score
+
+The diagnostic prediction is reported through two independent channels, and keeping them separate is essential to interpreting Chapter 5. The first is the **language model's self-reported `risk_score`**, emitted as a field of its JSON output. The second is a **deterministic risk score** computed directly from the patient's clinical measurements by a fixed formula, with no model call involved. The motivation for the second channel mirrors the motivation for deterministic verification: a diagnostic number that matters should not depend on the internal state of a stochastic 4B model, and should be reproducible and auditable by inspection.
+
+The deterministic score uses only MMSE and nWBV — the two clinically informative fields that are retained even under label-withheld ("strict") prompting, and that are neither the diagnostic label (Group) nor its near-perfect clinical proxy (CDR). Each field is mapped to a sub-risk in $[0,1]$ by a monotone, clipped linear ramp, and the two are combined with fixed weights:
+
+$$
+r = w_{\text{M}}\cdot\operatorname{clip}\!\Big(\tfrac{30 - \text{MMSE}}{30}\Big) \;+\; w_{\text{N}}\cdot\operatorname{clip}\!\Big(\tfrac{0.80 - \text{nWBV}}{0.80 - 0.60}\Big)
+$$
+
+with $w_{\text{M}} = 0.75$, $w_{\text{N}} = 0.25$, and $\operatorname{clip}(\cdot)$ restricting each ramp to $[0,1]$ (a missing field is dropped and the remaining weight renormalised). The weights are fixed *a priori* from clinical reasoning — MMSE is a validated cognitive screen and the dominant dementia indicator, so it carries most of the weight — and are deliberately **not** tuned against the evaluation labels, which would constitute overfitting. Because the score never reads CDR or Group, it cannot leak the label and its value is identical whether or not those fields are withheld; Chapter 5, Section 5.3 uses this property to separate genuine diagnostic signal from label leakage.
+
 ## 3.8 Statistical Evaluation Methodology
 
 Because the evaluation cohort in this project is modest (n = 50, Section 4.4), point estimates alone would overstate the precision of any comparison between conditions. Two statistical devices are used throughout Chapter 5:

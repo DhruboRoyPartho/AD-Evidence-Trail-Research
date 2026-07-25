@@ -44,6 +44,7 @@ from src.composition.compose_explanation import (
     Explanation,
     ExplanationSentence,
     OllamaUnavailableError,
+    _RISK_SCORING_GUIDANCE,
     _call_ollama,
     _parse_response,
     build_prompt,
@@ -57,6 +58,7 @@ from src.verification.verify_claims import (
 )
 from src.eval.metrics import (
     coverage,
+    deterministic_risk_score,
     groundedness_score,
     hallucination_rate,
 )
@@ -67,12 +69,34 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_GRAPH = REPO_ROOT / "data" / "primekg" / "ad_subgraph_anchored.gpickle"
 DEFAULT_MODEL = "medgemma:4b"
 
+
+def _patient_deterministic_risk(G: nx.MultiDiGraph, patient_id: str) -> float:
+    """
+    Read a patient node's stored MMSE/nWBV attributes and return the
+    deterministic risk score (metrics.deterministic_risk_score). Returns the
+    neutral 0.5 if the node or its attributes are missing.
+    """
+    node = G.nodes.get(patient_id, {})
+
+    def _num(key: str) -> float | None:
+        val = node.get(key)
+        if val is None or val == "":
+            return None
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return None
+
+    return deterministic_risk_score(_num("mmse"), _num("nwbv"))
+
 # ── LLM-only prompt template ──────────────────────────────────────────────────
 _LLM_ONLY_PROMPT = """\
 You are a clinical AI assistant. Based ONLY on the following patient's \
 clinical data, describe their Alzheimer's disease risk in 2-3 sentences.
 
 Patient: {patient_summary}
+
+{risk_scoring_guidance}
 
 Respond with this exact JSON schema (claim_ids must be empty lists — \
 there are no source documents to cite):
@@ -81,8 +105,8 @@ there are no source documents to cite):
     {{"text": "<one factual sentence>", "claim_ids": []}},
     {{"text": "<another sentence>",    "claim_ids": []}}
   ],
-  "diagnosis": "positive",
-  "risk_score": 0.85
+  "diagnosis": "<positive or negative>",
+  "risk_score": <computed float 0.0-1.0>
 }}
 
 Do not add any text outside the JSON.\
@@ -98,21 +122,23 @@ Patient: {patient_summary}
 Retrieved evidence (cite by ID):
 {context_block}
 
+{risk_scoring_guidance}
+
 Respond with this exact JSON schema:
 {{
   "sentences": [
     {{"text": "<sentence>", "claim_ids": ["P0001"]}},
     {{"text": "<sentence>", "claim_ids": ["P0002", "P0003"]}}
   ],
-  "diagnosis": "positive",
-  "risk_score": 0.85
+  "diagnosis": "<positive or negative>",
+  "risk_score": <computed float 0.0-1.0>
 }}
 
 Rules:
 - "claim_ids": must reference IDs from the list above (P0001, P0002, …).
 - Each "claim_ids" list must be non-empty.
 - "diagnosis": strictly "positive" or "negative".
-- "risk_score": float between 0.0 and 1.0.
+- "risk_score": float between 0.0 and 1.0, computed per the scoring guidance above.
 - Do not add text outside the JSON.\
 """
 
@@ -150,6 +176,10 @@ class BaselineResult:
     coverage: float
     n_candidate_claims: int = 0         # size of candidate pool for no-evidence tracking
     semantic_groundedness: float = 0.0  # entity-matching, condition-agnostic
+    # Deterministic MMSE/nWBV risk score (metrics.deterministic_risk_score),
+    # computed from the patient node's stored attributes. Independent of the
+    # LLM's self-reported predicted_risk_score and of the label (CDR/Group).
+    deterministic_risk_score: float = 0.5
 
 
 # ── Condition 1: LLM-only ─────────────────────────────────────────────────────
@@ -181,7 +211,10 @@ def run_llm_only(
     from src.claims.build_claims import paths_to_claims                   # noqa
 
     patient_summary = build_query(G, patient_id, withhold_label_fields=strict)
-    prompt = _LLM_ONLY_PROMPT.format(patient_summary=patient_summary)
+    prompt = _LLM_ONLY_PROMPT.format(
+        patient_summary=patient_summary,
+        risk_scoring_guidance=_RISK_SCORING_GUIDANCE,
+    )
 
     # Retrieve candidate claim pool for semantic groundedness check.
     # The LLM does NOT see this context — it is used only for post-hoc
@@ -241,6 +274,7 @@ def run_llm_only(
         coverage=cov,
         n_candidate_claims=len(candidate_claims),
         semantic_groundedness=sem_g,
+        deterministic_risk_score=_patient_deterministic_risk(G, patient_id),
     )
 
 
@@ -309,6 +343,7 @@ def run_vanilla_rag(
     prompt = _VANILLA_RAG_PROMPT.format(
         patient_summary=patient_summary,
         context_block=context_block,
+        risk_scoring_guidance=_RISK_SCORING_GUIDANCE,
     )
 
     raw = _call_ollama(prompt, model=model)
@@ -358,6 +393,7 @@ def run_vanilla_rag(
         coverage=cov,
         n_candidate_claims=len(candidate_claims),
         semantic_groundedness=sem_g,
+        deterministic_risk_score=_patient_deterministic_risk(G, patient_id),
     )
 
 
@@ -424,6 +460,7 @@ def run_full_pipeline(
         coverage=cov,
         n_candidate_claims=len(claims),
         semantic_groundedness=sem_g,
+        deterministic_risk_score=_patient_deterministic_risk(G, patient_id),
     )
 
 

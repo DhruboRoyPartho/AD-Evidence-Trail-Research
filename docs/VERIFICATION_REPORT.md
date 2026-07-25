@@ -266,4 +266,36 @@ Merging DALK naively increased the graph from 21,336 to 217,282 edges (~10×). S
 - **Full Pipeline's entity groundedness rose (0.25→0.33 visible, 0.24→0.22 strict, roughly flat under strict)** — DALK's literature edges surface more semantically on-topic AD claims than PrimeKG's curated edges alone did for this cohort; qualitatively, case studies now regularly reach "Alzheimer's disease" or "dementia (disease)" directly (e.g. `patient:row_0025`'s evidence trail), where Round 6's example patient's top path terminated at an unrelated patient via a shared, off-topic phenotype.
 - **The central Round 4–6 finding survives, on a genuinely clean ablation this time:** Full Pipeline's AUROC collapses from 0.850 to 0.500 (chance) once CDR is actually excluded — from both the prompt and the evidence pool — confirming that diagnostic accuracy was a function of a label-correlated field being available to the model, not of graph-grounded reasoning.
 
-**STATUS:** All numbers in `README.md`, `docs/RESEARCH_PROPOSAL_UPDATED.docx`, and this report trace to the single `results/final/` folder produced by `python -m src.run_final`, now run against a graph that genuinely combines PrimeKG and DALK, under a strict mode that genuinely excludes the label-correlated field from every channel the model can see it through.
+**STATUS (superseded by Round 8 below):** All numbers in `README.md`, `docs/RESEARCH_PROPOSAL_UPDATED.docx`, and this report trace to the single `results/final/` folder produced by `python -m src.run_final`, now run against a graph that genuinely combines PrimeKG and DALK, under a strict mode that genuinely excludes the label-correlated field from every channel the model can see it through.
+
+## Round 8 Findings (Root-Cause of the AUROC = 0.500 Collapse and the High No-Evidence Rate)
+
+Round 7 accepted two results at face value that turned out to be artefacts, not measurements: (a) that strict-mode diagnostic AUROC "collapses to chance (0.500)", and (b) that ~64% of patients simply have no mappable graph evidence. Round 8 traced both to concrete defects and fixed them; the corrected numbers are materially different and materially more honest.
+
+**Defect #1 — the strict-mode AUROC = 0.500 was a prompt-engineering artefact, not an absence of signal.** AUROC is computed from the `risk_score` float the LLM emits. Every prompt template (LLM-only, Vanilla-RAG, and the Full-Pipeline compose prompt) carried a literal `"risk_score": 0.85` in its JSON schema *example*. Inspecting the raw per-patient output showed that under strict prompting the small model copied that example value verbatim for **all 50 patients** in the LLM-only and Full-Pipeline conditions — a constant score, which is AUROC 0.500 by definition. Confirmed by the per-patient CSV: strict-mode `predicted_risk_score` was `0.85 ×50` for those conditions. Fix: removed the constant anchor from all three templates and added an identical MMSE/nWBV scoring rubric (`_RISK_SCORING_GUIDANCE` in `src/composition/compose_explanation.py`, imported by `src/eval/baselines.py`). After the fix, strict-mode LLM AUROC recovered to LLM-only 0.635, Vanilla-RAG 0.738, Full Pipeline 0.700 — real, above-chance, no longer degenerate. A regression test (`tests/composition/test_compose_explanation.py::TestNoRiskScoreAnchor`) now guards against the anchor ever returning.
+
+**Defect #2 — the most common patient severity tier mapped to a node that does not exist in the graph.** `patient_anchor.py` mapped the mild tier (CDR = 0.5, and MMSE 24–26) *only* to the candidate name `"cognitive impairment"`. That string is **not a node** in the merged PrimeKG+DALK graph, so `_first_match` returned nothing and those patients silently received no evidence link — and CDR = 0.5 is the single most common abnormal value in `alzheimer.csv` (123 of 373 rows). This inflated the no-evidence rate well beyond what the precision-over-coverage design intended. Fix: remapped the mild tier to `"cognitive disorder"` (a real, well-connected `disease` node in the graph; `"cognitive impairment"` retained only as a defensive fallback). After the fix and rebuilding the anchored graph, AD-reachability rose from 18/50 to 29/50 and the visible-mode no-evidence rate fell from 64% to 42%. Regression test: `tests/graph/test_patient_anchor.py::TestMmseToCandidates::test_mild_tier_targets_real_graph_node`.
+
+**New diagnostic baseline added — a leakage-proof deterministic AUROC.** To separate genuine diagnostic signal from label leakage without depending on the LLM's coarse, stochastic risk float, Round 8 added `deterministic_risk_score(mmse, nwbv)` (`src/eval/metrics.py`): a fixed-weight (0.75 MMSE / 0.25 nWBV) clinically-motivated formula, chosen *a priori* and never tuned on the labels, that reads only non-label fields. Its AUROC is 0.790 and — because it never sees CDR/Group — is identical in visible and strict modes. This is reported alongside the LLM AUROC (new `auroc_deterministic` field on `MetricsTable`, new `AUROC (det)` column) and is the diagnostic number the system can actually defend. Unit tests: `tests/eval/test_metrics.py::TestDeterministicRiskScore` (bounds, monotonicity, None-handling, and that the function signature admits only MMSE/nWBV so it *cannot* read the label).
+
+### Final n=50 numbers (this round, supersedes Round 7's table)
+
+**Label-visible mode:**
+
+| Condition | Grounded (cit) | Grounded (ent) | Coverage | No-Evidence | AUROC (LLM) | AUROC (det) |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| LLM-only | 0.000 | 0.000 | 0.000 | 0.420 | 0.982 | 0.790 |
+| Vanilla-RAG | 0.560 | 0.220 | 0.525 | 0.420 | 0.873 | 0.790 |
+| Full Pipeline | 0.580 | 0.520 | 0.309 | 0.420 | 0.919 | 0.790 |
+
+**Label-withheld (strict) mode:**
+
+| Condition | Grounded (cit) | Grounded (ent) | Coverage | No-Evidence | AUROC (LLM) | AUROC (det) |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| LLM-only | 0.000 | 0.000 | 0.000 | 0.620 | 0.635 | 0.790 |
+| Vanilla-RAG | 0.350 | 0.120 | 0.310 | 0.620 | 0.738 | 0.790 |
+| Full Pipeline | 0.380 | 0.280 | 0.160 | 0.620 | 0.700 | 0.790 |
+
+**How the central finding changed — and why the new version is the honest one.** Round 7 reported "diagnostic accuracy collapses to chance once CDR is withheld," which overstated the case: the 0.500 was a bug, not a measurement. The corrected, three-part finding is (i) the LLM's high *visible*-mode AUROC (0.92–0.98) is substantially inflated by CDR leakage; (ii) with CDR genuinely withheld the LLM retains real but modest signal (0.64–0.74), not a chance-level collapse; and (iii) a deterministic reading of the same non-label fields is stronger and leakage-proof (0.790). Conditional groundedness also improved: on the now-29-patient evidence-available subset, Full Pipeline citation groundedness is 1.000 and entity groundedness 0.897, versus Vanilla-RAG's 0.966 / 0.379. The paired-bootstrap conclusion is unchanged (entity-groundedness gap significant, citation-groundedness gap not).
+
+**STATUS:** All numbers in `README.md` and `academic_report/` trace to the single `results/final/` folder produced by `python -m src.run_final`, now run with the constant-risk-score anchor removed, the mild-tier node mapping corrected, and a leakage-proof deterministic diagnostic baseline reported alongside the LLM's own risk score. Fast test suite: 387 passing.

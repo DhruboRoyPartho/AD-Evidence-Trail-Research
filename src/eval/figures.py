@@ -419,57 +419,69 @@ def plot_auroc_leakage(
     conditions = [t.condition for t in tables_vis]
     labels_disp = [_COND_LABELS.get(c, c) for c in conditions]
 
-    def _val(t):
-        return t.auroc if t.auroc is not None else 0.0
+    def _val(t, attr="auroc"):
+        v = getattr(t, attr, None)
+        return v if v is not None else 0.0
 
-    def _err(t):
-        ci = getattr(t, "auroc_ci", None)
-        v = _val(t)
+    def _err(t, attr="auroc", ci_attr="auroc_ci"):
+        ci = getattr(t, ci_attr, None)
+        v = _val(t, attr)
         if ci is None:
             return (0.0, 0.0)
         return (max(0.0, v - ci[0]), max(0.0, ci[1] - v))
 
     auc_vis = [_val(by_cond_vis[c]) for c in conditions]
     auc_str = [_val(by_cond_str[c]) for c in conditions]
+    # Deterministic MMSE/nWBV AUROC never sees the label, so it is identical in
+    # both modes; take it from the visible run.
+    auc_det = [_val(by_cond_vis[c], "auroc_deterministic") for c in conditions]
     err_vis = [_err(by_cond_vis[c]) for c in conditions]
     err_str = [_err(by_cond_str[c]) for c in conditions]
+    err_det = [_err(by_cond_vis[c], "auroc_deterministic",
+                    "auroc_deterministic_ci") for c in conditions]
 
     x = np.arange(len(conditions))
-    width = 0.35
+    width = 0.27
 
-    fig, ax = plt.subplots(figsize=(9, 6))
+    fig, ax = plt.subplots(figsize=(10, 6))
     bars_vis = ax.bar(
-        x - width / 2, auc_vis, width, label="AUROC (label visible)",
+        x - width, auc_vis, width, label="LLM AUROC (label visible)",
         color="#EF6C00", alpha=0.9,
         yerr=list(zip(*err_vis)), capsize=4,
         error_kw={"ecolor": "#8a4a00", "elinewidth": 1.2},
     )
     bars_str = ax.bar(
-        x + width / 2, auc_str, width, label="AUROC (label withheld, strict)",
+        x, auc_str, width, label="LLM AUROC (label withheld, strict)",
         color="#6A1B9A", alpha=0.9,
         yerr=list(zip(*err_str)), capsize=4,
         error_kw={"ecolor": "#3d0f57", "elinewidth": 1.2},
     )
+    bars_det = ax.bar(
+        x + width, auc_det, width,
+        label="Deterministic MMSE/nWBV AUROC (label-independent)",
+        color="#1B7A3D", alpha=0.9,
+        yerr=list(zip(*err_det)), capsize=4,
+        error_kw={"ecolor": "#0d3d1e", "elinewidth": 1.2},
+    )
 
-    for bars in (bars_vis, bars_str):
+    for bars in (bars_vis, bars_str, bars_det):
         for bar in bars:
             h = bar.get_height()
             ax.text(bar.get_x() + bar.get_width() / 2, h + 0.02,
-                    f"{h:.2f}", ha="center", va="bottom", fontsize=9)
+                    f"{h:.2f}", ha="center", va="bottom", fontsize=8)
 
     ax.axhline(y=0.5, color="gray", linestyle="--", lw=1.2, label="Random baseline (AUC=0.50)")
 
     ax.set_ylabel("AUROC", fontsize=11)
     n_note = f"n={tables_vis[0].n_patients}" if tables_vis else ""
     ax.set_title(
-        f"Diagnostic AUROC: Label-Visible vs. Label-Withheld ({n_note}, "
-        f"error bars = 95% bootstrap CI)",
-        fontsize=12, fontweight="bold",
+        f"Diagnostic AUROC by condition ({n_note}, 95% bootstrap CI)",
+        fontsize=12, fontweight="bold", pad=12,
     )
     ax.set_xticks(x)
     ax.set_xticklabels(labels_disp, fontsize=10)
     ax.set_ylim(0, 1.15)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3, fontsize=9)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=9)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
     fig.savefig(output_path, dpi=150)

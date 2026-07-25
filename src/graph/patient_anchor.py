@@ -66,20 +66,31 @@ LINKABLE_NODE_TYPES = {"effect/phenotype", "disease"}
 
 # ── MMSE severity bucket → candidate phenotype names (ordered: try most
 #    specific first, fall back to broader term)
+#
+# Candidate names are matched exactly against the merged graph's node names
+# (see `_first_match`). The mild tiers previously listed only
+# "cognitive impairment", which does NOT exist as a node in the merged
+# PrimeKG+DALK graph — so every CDR=0.5 / MMSE 24–26 patient silently received
+# no link, inflating the no-evidence rate. "cognitive disorder" is the
+# graph's actual node for this concept (node_type=disease, well-connected);
+# it is listed first, with "cognitive impairment" kept as a fallback in case a
+# future graph build uses that spelling.
+_MILD_COGNITIVE = ["cognitive disorder", "cognitive impairment"]
+
 MMSE_BUCKETS: list[tuple[range, list[str]]] = [
-    (range(0, 10),  ["dementia (disease)", "cognitive impairment"]),
-    (range(10, 18), ["dementia (disease)", "cognitive impairment"]),
-    (range(18, 24), ["dementia (disease)", "cognitive impairment"]),
-    (range(24, 27), ["cognitive impairment"]),
+    (range(0, 10),  ["dementia (disease)"] + _MILD_COGNITIVE),
+    (range(10, 18), ["dementia (disease)"] + _MILD_COGNITIVE),
+    (range(18, 24), ["dementia (disease)"] + _MILD_COGNITIVE),
+    (range(24, 27), _MILD_COGNITIVE),
     # 27–30: normal — no link added
 ]
 
 # CDR value → candidate phenotype names
 CDR_MAP: dict[float, list[str]] = {
-    0.5: ["cognitive impairment"],
-    1.0: ["dementia (disease)", "cognitive impairment"],
-    2.0: ["dementia (disease)", "cognitive impairment"],
-    3.0: ["dementia (disease)", "cognitive impairment"],
+    0.5: _MILD_COGNITIVE,
+    1.0: ["dementia (disease)"] + _MILD_COGNITIVE,
+    2.0: ["dementia (disease)"] + _MILD_COGNITIVE,
+    3.0: ["dementia (disease)"] + _MILD_COGNITIVE,
     # 0.0: no link
 }
 

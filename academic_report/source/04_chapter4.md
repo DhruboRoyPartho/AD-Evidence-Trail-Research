@@ -10,7 +10,7 @@ The implementation is organised into eight Python packages under `src/`, each co
 
 ![Figure 4.1 — Software module interaction diagram, showing the actual import/call dependency between every package in src/.](../figures/fig_module_interaction.png)
 
-The codebase totals approximately 5,700 lines of Python across 23 source files, plus a matching test suite (Section 4.6) of 376 automated tests. No Jupyter notebooks are used anywhere in the pipeline; every stage is runnable and testable as a plain script or module, in line with the project's environment constraints (Table 4.1).
+The codebase totals approximately 5,700 lines of Python across 23 source files, plus a matching test suite (Section 4.6) of 387 automated tests. No Jupyter notebooks are used anywhere in the pipeline; every stage is runnable and testable as a plain script or module, in line with the project's environment constraints (Table 4.1).
 
 **Table 4.1 — Software and hardware requirements**
 
@@ -46,7 +46,7 @@ PrimeKG is distributed as two CSV files (`kg.csv`, `nodes.csv`) totalling roughl
 
 ### 4.2.2 Patient Data
 
-Three OASIS-derived tabular datasets are supported behind a single internal `PatientRecord` representation, so the rest of the pipeline never needs to know which source file a given patient came from (Table 4.3). The evaluation reported in Chapter 5 uses `alzheimer.csv` throughout, for consistency with this project's own audit history (Chapter 5, Section 5.7), which specifically re-validated results on this dataset across seven rounds.
+Three OASIS-derived tabular datasets are supported behind a single internal `PatientRecord` representation, so the rest of the pipeline never needs to know which source file a given patient came from (Table 4.3). The evaluation reported in Chapter 5 uses `alzheimer.csv` throughout, for consistency with this project's own audit history (Chapter 5, Section 5.7), which specifically re-validated results on this dataset across eight rounds.
 
 **Table 4.3 — Patient dataset summary**
 
@@ -88,7 +88,7 @@ A checkpointing mechanism (`results/final/.checkpoint.pkl`) persists progress af
 
 ## 4.6 Testing Strategy
 
-Every module has a corresponding test file under `tests/`, mirroring the `src/` structure. As of the final evaluated version of the pipeline, the fast (non-LLM) test suite comprises 376 tests, all passing, covering:
+Every module has a corresponding test file under `tests/`, mirroring the `src/` structure. As of the final evaluated version of the pipeline, the fast (non-LLM) test suite comprises 387 tests, all passing, covering:
 
 - Deterministic components (claim construction, verification, metrics, bootstrap confidence intervals) with synthetic fixtures and zero LLM calls;
 - Graph construction and patient anchoring, including a dedicated regression test class for the idempotent-anchoring fix (Section 4.3) and a fabricated-claim-ID acceptance test that is the single most important test in the suite, since it directly exercises the hallucination-firewall property (Chapter 1, Section 1.6) that this project's entire contribution depends on;

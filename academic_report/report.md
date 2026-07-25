@@ -106,11 +106,11 @@ Finally, I acknowledge the creators and maintainers of the open datasets, models
 
 ## Abstract {.unnumbered}
 
-Large language models (LLMs) can produce fluent clinical explanations, but free-text generation offers no way to verify which parts of an explanation are actually supported by evidence and which are hallucinated. This project addresses that gap for Alzheimer's disease (AD) diagnostic explanation by building a pipeline in which a patient's clinical attributes are anchored as first-class nodes into a combined biomedical knowledge graph (PrimeKG merged with DALK's AD-literature knowledge graph), evidence paths are retrieved and converted into deterministic, source-cited **Claim** objects *before* any language generation occurs, a locally-run LLM (`medgemma:4b`, via Ollama) composes an explanation strictly from that claim set with every sentence tagged to the claim(s) it relies on, and a deterministic verification pass checks every citation against the retrieved claim set — a hallucination firewall implemented as plain claim-ID set membership rather than a trained classifier.
+Large language models (LLMs) produce fluent clinical explanations, but free text offers no way to tell which sentences are genuinely supported by evidence and which are hallucinated. This project addresses that gap for Alzheimer's disease (AD) diagnostic explanation. A patient's clinical attributes are anchored as first-class nodes into a combined biomedical knowledge graph (PrimeKG merged with DALK's AD-literature graph); the retrieved evidence is materialised as deterministic, source-cited **Claim** objects *before* any text is generated; a locally-run LLM (`medgemma:4b`) then composes an explanation strictly from that claim set, tagging every sentence with the claims it uses; and a deterministic verification pass checks each citation by plain set membership — a hallucination firewall that requires no trained classifier.
 
-The system was evaluated against an LLM-only baseline and a Vanilla-RAG baseline (retrieved text without claim structure) across 50 patients drawn from OASIS-derived tabular data, under both a label-visible prompt and a label-withheld ("strict") prompt designed to test whether the pipeline's apparent diagnostic accuracy depends on a label-correlated clinical field (CDR) rather than genuine graph-grounded reasoning. The implementation and its evaluation code were subjected to seven rounds of independent adversarial audit; the audit process itself is reported as part of the results, because it surfaced defects — including an incomplete label-withholding mechanism and a knowledge-graph merge step that had silently never executed — that would otherwise have gone unnoticed and materially changed the reported findings.
+The system was evaluated against LLM-only and Vanilla-RAG baselines over 50 OASIS-derived patients, under both a label-visible and a label-withheld ("strict") prompt, and its code was subjected to eight rounds of independent adversarial audit that are reported in full as part of the results.
 
-On the corrected, fully-audited pipeline, the Full Pipeline condition achieves near-perfect citation and entity groundedness on the subset of patients for whom the knowledge graph could supply any evidence at all (citation groundedness 1.00, entity groundedness 0.92, versus 0.94 and 0.17 for Vanilla-RAG on the same subset), while its apparent diagnostic AUROC (0.85 under the label-visible prompt) collapses to chance (0.50) once the label-correlated field is genuinely excluded — confirming that the pipeline's diagnostic accuracy, as currently constituted, is not evidence of independent reasoning over graph evidence. A statistically-grounded comparison (paired bootstrap resampling over the 50-patient cohort) shows that the Full Pipeline's citation-groundedness advantage over Vanilla-RAG is not distinguishable from noise at this sample size, while its entity-groundedness advantage is. These results support the core claim-level auditability contribution of this work while explicitly qualifying its diagnostic-accuracy and coverage claims, consistent with the project's stated aim of building a system whose limitations, not only its strengths, are traceable.
+When the knowledge graph supplies any evidence, the Full Pipeline's citation groundedness is perfect (1.00) and its entity groundedness (0.90) more than doubles Vanilla-RAG's (0.38) on the same patients. The diagnostic findings are deliberately qualified: the LLM's high label-visible AUROC (0.92) is largely leakage of the label-correlated CDR field and falls to 0.70 once CDR is withheld, whereas a deterministic MMSE/nWBV score gives a leakage-proof AUROC of 0.79. A paired-bootstrap test confirms the pipeline's entity-groundedness advantage over Vanilla-RAG but not its citation-groundedness advantage at this sample size. The outcome is a system whose limitations, not only its strengths, are traceable.
 
 **Keywords:** Retrieval-Augmented Generation, Knowledge Graphs, Alzheimer's Disease, Large Language Models, Hallucination Detection, Explainable AI, PrimeKG, Claim Verification, Patient-Level Reasoning, Auditable Machine Learning.
 
@@ -178,8 +178,8 @@ On the corrected, fully-audited pipeline, the Full Pipeline condition achieves n
 - Figure 4.1 — Software Module Interaction Diagram
 - Figure 5.1 — Baseline-Ladder Evaluation Workflow
 - Figure 5.2 — Citation and Entity Groundedness, Hallucination Rate, and Coverage by Condition
-- Figure 5.3 — Diagnostic AUROC: Label-Visible versus Label-Withheld Prompting
-- Figure 5.4 — Representative Evidence-Trail Diagram (Patient row_0025)
+- Figure 5.3 — Diagnostic AUROC by Condition: LLM (Label-Visible vs. Withheld) versus Deterministic MMSE/nWBV Score
+- Figure 5.4 — Representative Evidence-Trail Diagram (Patient row_0035)
 
 ## List of Tables {.unnumbered}
 
@@ -194,7 +194,7 @@ On the corrected, fully-audited pipeline, the Full Pipeline condition achieves n
 - Table 5.2 — Baseline-Ladder Results, Label-Withheld (Strict) Mode (n = 50)
 - Table 5.3 — Paired-Bootstrap Significance Check, Full Pipeline vs. Vanilla-RAG
 - Table 5.4 — Groundedness Conditional on Evidence Availability
-- Table 5.5 — Summary of the Seven Independent Audit Rounds
+- Table 5.5 — Summary of the Eight Independent Audit Rounds
 
 *(Both lists above are plain, complete, and accurate; they are not live Word fields with automatic page numbers — see `academic_report/README.md` for how to convert them into an auto-numbering Word field if you want that.)*
 
@@ -271,7 +271,7 @@ This project makes the following contributions:
 2. A **claim-level provenance layer** (Chapter 3, Section 3.4) that renders every piece of retrievable evidence as a deterministic, source-cited `Claim` object with a templated natural-language gloss, generated with zero LLM calls, before any language generation occurs.
 3. A **constrained composition and deterministic verification** mechanism (Chapter 3, Section 3.5–3.6) that ties every asserted sentence to a claim ID and checks that ID against the retrieved evidence set using plain set membership — a hallucination firewall that does not itself depend on a trained model.
 4. An **empirical evaluation across a three-condition baseline ladder** (Chapter 5) under both label-visible and label-withheld prompting, including a statistically-grounded (paired-bootstrap) check of which observed differences between conditions are actually distinguishable from sampling noise at n = 50 — a step frequently skipped in similarly-scoped student research projects.
-5. A documented, **seven-round independent audit trail** (Chapter 5, Section 5.7) of the pipeline and its own evaluation code, reported in full rather than selectively, including two rounds in which defects were found in a version of the pipeline that an earlier round had already signed off as complete.
+5. A documented, **eight-round independent audit trail** (Chapter 5, Section 5.7) of the pipeline and its own evaluation code, reported in full rather than selectively, including three rounds in which defects were found in a version of the pipeline that an earlier round had already signed off as complete — among them a prompt-template artefact that had made a headline diagnostic number a degenerate constant, and a node-mapping bug that had suppressed evidence for the most common patient severity tier.
 
 ## 1.7 Scope
 
@@ -284,7 +284,7 @@ This project is explicitly scoped as a research prototype, not a clinical tool, 
 
 ## 1.8 Organisation of the Report
 
-Chapter 2 reviews the systems this project builds on and departs from, and states the specific gap this work addresses. Chapter 3 describes the methodology: the mathematical formulation of path scoring, the claim and verification data structures, and the design rationale behind the label-withholding mechanism. Chapter 4 describes the implementation — the software architecture, the knowledge-graph construction pipeline, and the testing strategy (376 automated tests). Chapter 5 presents the experimental results, including the statistically-checked comparison between conditions and the full account of the seven-round audit process. Chapter 6 concludes and outlines future work. References and appendices follow.
+Chapter 2 reviews the systems this project builds on and departs from, and states the specific gap this work addresses. Chapter 3 describes the methodology: the mathematical formulation of path scoring, the claim and verification data structures, and the design rationale behind the label-withholding mechanism. Chapter 4 describes the implementation — the software architecture, the knowledge-graph construction pipeline, and the testing strategy (387 automated tests). Chapter 5 presents the experimental results, including the statistically-checked comparison between conditions and the full account of the eight-round audit process. Chapter 6 concludes and outlines future work. References and appendices follow.
 
 
 ```{=openxml}
@@ -479,6 +479,18 @@ where $c_i$ is the set of claim IDs cited by sentence $i$ and $V$ is the set of 
 
 Cited claims that pass verification are further rolled up into a coarse confidence label (high / medium / low) via the mean `evidence_strength` weight (Section 3.4) of the claims actually cited — a lightweight aggregation step, not a separate model.
 
+### 3.7.1 Deterministic Diagnostic Risk Score
+
+The diagnostic prediction is reported through two independent channels, and keeping them separate is essential to interpreting Chapter 5. The first is the **language model's self-reported `risk_score`**, emitted as a field of its JSON output. The second is a **deterministic risk score** computed directly from the patient's clinical measurements by a fixed formula, with no model call involved. The motivation for the second channel mirrors the motivation for deterministic verification: a diagnostic number that matters should not depend on the internal state of a stochastic 4B model, and should be reproducible and auditable by inspection.
+
+The deterministic score uses only MMSE and nWBV — the two clinically informative fields that are retained even under label-withheld ("strict") prompting, and that are neither the diagnostic label (Group) nor its near-perfect clinical proxy (CDR). Each field is mapped to a sub-risk in $[0,1]$ by a monotone, clipped linear ramp, and the two are combined with fixed weights:
+
+$$
+r = w_{\text{M}}\cdot\operatorname{clip}\!\Big(\tfrac{30 - \text{MMSE}}{30}\Big) \;+\; w_{\text{N}}\cdot\operatorname{clip}\!\Big(\tfrac{0.80 - \text{nWBV}}{0.80 - 0.60}\Big)
+$$
+
+with $w_{\text{M}} = 0.75$, $w_{\text{N}} = 0.25$, and $\operatorname{clip}(\cdot)$ restricting each ramp to $[0,1]$ (a missing field is dropped and the remaining weight renormalised). The weights are fixed *a priori* from clinical reasoning — MMSE is a validated cognitive screen and the dominant dementia indicator, so it carries most of the weight — and are deliberately **not** tuned against the evaluation labels, which would constitute overfitting. Because the score never reads CDR or Group, it cannot leak the label and its value is identical whether or not those fields are withheld; Chapter 5, Section 5.3 uses this property to separate genuine diagnostic signal from label leakage.
+
 ## 3.8 Statistical Evaluation Methodology
 
 Because the evaluation cohort in this project is modest (n = 50, Section 4.4), point estimates alone would overstate the precision of any comparison between conditions. Two statistical devices are used throughout Chapter 5:
@@ -516,7 +528,7 @@ The implementation is organised into eight Python packages under `src/`, each co
 
 ![Figure 4.1 — Software module interaction diagram, showing the actual import/call dependency between every package in src/.](figures/fig_module_interaction.png)
 
-The codebase totals approximately 5,700 lines of Python across 23 source files, plus a matching test suite (Section 4.6) of 376 automated tests. No Jupyter notebooks are used anywhere in the pipeline; every stage is runnable and testable as a plain script or module, in line with the project's environment constraints (Table 4.1).
+The codebase totals approximately 5,700 lines of Python across 23 source files, plus a matching test suite (Section 4.6) of 387 automated tests. No Jupyter notebooks are used anywhere in the pipeline; every stage is runnable and testable as a plain script or module, in line with the project's environment constraints (Table 4.1).
 
 **Table 4.1 — Software and hardware requirements**
 
@@ -552,7 +564,7 @@ PrimeKG is distributed as two CSV files (`kg.csv`, `nodes.csv`) totalling roughl
 
 ### 4.2.2 Patient Data
 
-Three OASIS-derived tabular datasets are supported behind a single internal `PatientRecord` representation, so the rest of the pipeline never needs to know which source file a given patient came from (Table 4.3). The evaluation reported in Chapter 5 uses `alzheimer.csv` throughout, for consistency with this project's own audit history (Chapter 5, Section 5.7), which specifically re-validated results on this dataset across seven rounds.
+Three OASIS-derived tabular datasets are supported behind a single internal `PatientRecord` representation, so the rest of the pipeline never needs to know which source file a given patient came from (Table 4.3). The evaluation reported in Chapter 5 uses `alzheimer.csv` throughout, for consistency with this project's own audit history (Chapter 5, Section 5.7), which specifically re-validated results on this dataset across eight rounds.
 
 **Table 4.3 — Patient dataset summary**
 
@@ -594,7 +606,7 @@ A checkpointing mechanism (`results/final/.checkpoint.pkl`) persists progress af
 
 ## 4.6 Testing Strategy
 
-Every module has a corresponding test file under `tests/`, mirroring the `src/` structure. As of the final evaluated version of the pipeline, the fast (non-LLM) test suite comprises 376 tests, all passing, covering:
+Every module has a corresponding test file under `tests/`, mirroring the `src/` structure. As of the final evaluated version of the pipeline, the fast (non-LLM) test suite comprises 387 tests, all passing, covering:
 
 - Deterministic components (claim construction, verification, metrics, bootstrap confidence intervals) with synthetic fixtures and zero LLM calls;
 - Graph construction and patient anchoring, including a dedicated regression test class for the idempotent-anchoring fix (Section 4.3) and a fabricated-claim-ID acceptance test that is the single most important test in the suite, since it directly exercises the hallucination-firewall property (Chapter 1, Section 1.6) that this project's entire contribution depends on;
@@ -620,21 +632,23 @@ The pipeline is evaluated against two baselines across a three-condition ladder 
 
 Tables 5.1 and 5.2 report the aggregated metrics under label-visible and label-withheld prompting respectively. All confidence intervals are 95% percentile bootstrap intervals over 2,000 resamples (Section 3.8).
 
+Two AUROC columns are reported. **AUROC (LLM)** uses the risk score the language model emits in its own JSON output; **AUROC (det)** uses a deterministic risk score computed from the patient's MMSE and nWBV by a fixed clinical formula (Chapter 3, Section 3.7), independent of any model call and of the label. The deterministic score never reads CDR or Group, so its AUROC is by construction identical in both prompt modes.
+
 **Table 5.1 — Baseline-ladder results, label-visible mode (n = 50)**
 
-| Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC | 95% CI |
-|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|
-| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.640 | 0.933 | [0.870, 0.985] |
-| Vanilla-RAG | 0.340 | [0.21, 0.47] | 0.060 | 0.660 | 0.310 | 0.640 | 0.655 | [0.527, 0.777] |
-| **Full Pipeline** | **0.360** | [0.22, 0.50] | **0.330** | 0.640 | 0.191 | 0.640 | 0.850 | [0.764, 0.932] |
+| Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC (LLM) | 95% CI | AUROC (det) |
+|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|----------:|
+| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.420 | 0.982 | [0.955, 1.000] | 0.790 |
+| Vanilla-RAG | 0.560 | [0.43, 0.69] | 0.220 | 0.440 | 0.525 | 0.420 | 0.873 | [0.766, 0.954] | 0.790 |
+| **Full Pipeline** | **0.580** | [0.44, 0.72] | **0.520** | 0.420 | 0.309 | 0.420 | 0.919 | [0.832, 0.979] | 0.790 |
 
 **Table 5.2 — Baseline-ladder results, label-withheld (strict) mode (n = 50)**
 
-| Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC | 95% CI |
-|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|
-| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.680 | 0.500 | [0.500, 0.500] |
-| Vanilla-RAG | 0.310 | [0.18, 0.45] | 0.030 | 0.690 | 0.285 | 0.680 | 0.608 | [0.470, 0.738] |
-| **Full Pipeline** | **0.320** | [0.20, 0.46] | 0.220 | 0.680 | 0.123 | 0.680 | 0.500 | [0.500, 0.500] |
+| Condition | Citation Grounded. | 95% CI | Entity Grounded. | Halluc. | Coverage | No-Evidence | AUROC (LLM) | 95% CI | AUROC (det) |
+|---------------|---------------:|-----------|---------------:|------------:|--------------:|--------------:|----------:|------------|----------:|
+| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.620 | 0.635 | [0.458, 0.798] | 0.790 |
+| Vanilla-RAG | 0.350 | [0.23, 0.49] | 0.120 | 0.650 | 0.310 | 0.620 | 0.738 | [0.602, 0.866] | 0.790 |
+| **Full Pipeline** | **0.380** | [0.24, 0.52] | 0.280 | 0.620 | 0.160 | 0.620 | 0.700 | [0.542, 0.845] | 0.790 |
 
 Figures 5.2 and 5.3 present the same numbers visually.
 
@@ -642,77 +656,82 @@ Figures 5.2 and 5.3 present the same numbers visually.
 
 ![Figure 5.3 — Diagnostic AUROC, label-visible versus label-withheld prompting, with 95% bootstrap-CI error bars and the random-guess baseline marked.](figures/fig5_3_auroc_leakage.png)
 
-## 5.3 The Central Finding: Diagnostic Accuracy Is Largely Label-Dependent
+## 5.3 The Central Finding: Diagnostic Accuracy Is Partly Label-Dependent, but a Deterministic Reading of Non-Label Fields Is Robust
 
-LLM-only's visible-mode AUROC (0.933) and Full Pipeline's (0.850) both look like meaningful diagnostic performance at first glance. Once the CDR field is genuinely excluded — from the prompt *and* the retrieved-evidence channel — both collapse to 0.500, indistinguishable from random guessing. Inspecting the raw predictions makes the mechanism unambiguous rather than merely statistical: under strict prompting, both LLM-only and Full Pipeline predict `risk_score = 0.85` for **every one of the 50 patients**, and predict diagnosis `"positive"` for every patient as well. This is not noisy near-chance behaviour; it is a constant, non-varying output. The model appears to anchor on a literal example value present in the prompt's own few-shot JSON schema rather than computing a patient-specific score once the one field it was relying on is removed.
+The diagnostic results in Tables 5.1–5.2 separate into two distinct stories, and telling them apart is the central empirical contribution of this chapter. Figure 5.3 plots all three side by side.
 
-Vanilla-RAG's AUROC moves more modestly (0.655 → 0.608) rather than collapsing outright. Examining its predictions shows why this should not be over-read as evidence of independent reasoning: Vanilla-RAG also predicts `"positive"` for all 50 patients in *both* modes — its diagnosis field never varies — and its entire AUROC signal comes from a `risk_score` field with only two or three distinct values across the whole cohort (0.85 / 0.95 in strict mode). Cross-tabulating this coarse score against the true label shows a real but weak association (of patients scored 0.95 in strict mode, 9 of 16 were actually positive, versus 11 of 34 scored 0.85) — a genuine signal, but a low-resolution one that should not be characterised as robust diagnostic discrimination.
+**The LLM's own risk score is inflated by label leakage in visible mode.** Under label-visible prompting the LLM-based AUROC is very high across the ladder (LLM-only 0.982, Vanilla-RAG 0.873, Full Pipeline 0.919). This is not primarily diagnostic skill: the CDR field visible in the prompt is, in this dataset, an almost perfect proxy for the Group label the AUROC is scored against (CDR alone separates the classes at AUROC 0.97), and the model is effectively reading the answer. When CDR and Group are genuinely withheld — from the prompt summary *and* the retrieved-evidence channel (Section 5.7, Round 7) — every LLM AUROC drops substantially: LLM-only to 0.635, Vanilla-RAG to 0.738, Full Pipeline to 0.700. The size of that drop is the size of the leakage.
 
-**This is the project's central empirical finding, and it is reported as a limitation of the current system rather than a caveat appended after the fact:** none of the three conditions, as currently implemented, demonstrates diagnostic accuracy that survives removal of a label-correlated input field.
+**Crucially, the strict-mode AUROC no longer collapses to chance.** An earlier version of this evaluation reported all three strict-mode LLM AUROCs at exactly 0.500 and interpreted this as "diagnostic accuracy is *entirely* label-dependent." That interpretation was wrong, and the reason it was wrong is instructive: every prompt template carried a literal `"risk_score": 0.85` value in its JSON schema example, and once the label-correlated field was removed the small model stopped computing a patient-specific score and simply copied that constant for all 50 patients. A constant score is AUROC 0.500 by definition — the number was a degenerate artefact of a prompt-engineering bug, not evidence that no signal existed. Removing the constant anchor and instructing the model to reason from the (retained, non-label) MMSE and nWBV fields (Section 5.7, Round 8) recovers genuinely varying predictions and lifts strict-mode AUROC to the 0.64–0.74 range. The model does retain real, if modest, diagnostic signal once it is actually asked to use it.
+
+**A deterministic reading of the same non-label fields is stronger still, and is invariant to label withholding.** The deterministic MMSE/nWBV risk score achieves AUROC 0.790 in *both* prompt modes and for all three conditions (it depends only on patient attributes, never on the label or the model, so it cannot leak and cannot vary between modes). This is the cleanest available estimate of how much genuine, non-circular diagnostic signal the retained clinical fields carry: substantially above chance, below the leaked visible-mode LLM numbers, and — importantly — higher than what the 4B model extracts from the same fields on its own (0.64–0.74 strict). The gap between the deterministic 0.790 and the LLM's strict 0.64–0.74 quantifies how much diagnostic signal the small model leaves unused when it is asked to emit the score itself.
+
+**The honest summary is therefore three-part**, and is reported as a characterisation of the system rather than a single headline: (i) the LLM's visible-mode diagnostic numbers are substantially inflated by CDR leakage and should not be quoted as diagnostic performance; (ii) once the label is withheld the LLM still shows real above-chance signal (0.64–0.74), not the chance-level collapse an earlier, buggy run suggested; and (iii) a deterministic, auditable reading of the non-label clinical fields is both stronger and leakage-proof (0.790), which is the diagnostic number this system can defend.
 
 ## 5.4 Groundedness Conditional on Evidence Availability
 
-The headline groundedness numbers (Table 5.1: 0.36 citation, 0.33 entity for Full Pipeline) are lower in absolute terms than the pipeline's design would suggest, and the reason is almost entirely a *coverage* problem rather than a *citation-quality* problem. Of the 50 evaluated patients, 32 (64%) had zero candidate claims retrieved at all under label-visible prompting — for these patients, groundedness is mechanically 0 by construction, since there is nothing to cite. Table 5.4 recomputes groundedness restricted to the 18 patients for whom the knowledge graph supplied any evidence.
+The headline groundedness numbers (Table 5.1: 0.58 citation, 0.52 entity for Full Pipeline) are still lower in absolute terms than the pipeline's design would suggest, and the reason is almost entirely a *coverage* problem rather than a *citation-quality* problem. Of the 50 evaluated patients, 21 (42%) had zero candidate claims retrieved at all under label-visible prompting — for these patients, groundedness is mechanically 0 by construction, since there is nothing to cite. (This no-evidence rate was 64% before the node-mapping fix of Section 5.7, Round 8, which corrected a defect that had silently prevented the most common patient severity tier from linking into the graph at all.) Table 5.4 recomputes groundedness restricted to the 29 patients for whom the knowledge graph supplied any evidence.
 
 **Table 5.4 — Groundedness conditional on evidence availability (label-visible mode)**
 
 | Condition | n (evidence available) | Citation groundedness | Entity groundedness |
 |---------------|-----------------:|-------------------:|-------------------:|
-| Vanilla-RAG | 18 | 0.944 | 0.167 |
-| **Full Pipeline** | 18 | **1.000** | **0.917** |
+| Vanilla-RAG | 29 | 0.966 | 0.379 |
+| **Full Pipeline** | 29 | **1.000** | **0.897** |
 
-When the pipeline actually has evidence to work with, Full Pipeline's citation discipline is effectively perfect, and its entity-level factual alignment (0.917) is more than five times Vanilla-RAG's (0.167) on the same 18 patients. This result is not visible in the headline table, which blends it with the 64% of patients contributing a hard zero, and is presented here explicitly because it is the clearest demonstration of the claim-level provenance contribution (Chapter 1, Section 1.6) — the bottleneck in this evaluation is graph coverage of the patient population, not the quality of citation behaviour once evidence exists.
+When the pipeline actually has evidence to work with, Full Pipeline's citation discipline is perfect (1.000), and its entity-level factual alignment (0.897) is more than twice Vanilla-RAG's (0.379) on the same 29 patients. This result is partly masked in the headline table, which blends it with the 42% of patients contributing a hard zero, and is presented here explicitly because it is the clearest demonstration of the claim-level provenance contribution (Chapter 1, Section 1.6) — the residual bottleneck in this evaluation is graph coverage of the patient population, not the quality of citation behaviour once evidence exists.
 
 ## 5.5 Statistical Significance of the Headline Comparison
 
-Table 5.1 shows Full Pipeline's citation groundedness (0.360) numerically exceeding Vanilla-RAG's (0.340). Because both conditions are evaluated on the *same* 50 patients, the appropriate test is a paired bootstrap on the per-patient difference (Section 3.8), not a comparison of the two conditions' marginal confidence intervals (which can overlap while still masking a real paired effect, or fail to overlap while the paired difference is noise — marginal CIs are simply the wrong tool here). Table 5.3 reports this check, applied directly to the evaluation data in `results/final/metrics.csv`.
+Table 5.1 shows Full Pipeline's citation groundedness (0.580) numerically exceeding Vanilla-RAG's (0.560). Because both conditions are evaluated on the *same* 50 patients, the appropriate test is a paired bootstrap on the per-patient difference (Section 3.8), not a comparison of the two conditions' marginal confidence intervals (which can overlap while still masking a real paired effect, or fail to overlap while the paired difference is noise — marginal CIs are simply the wrong tool here). Table 5.3 reports this check, applied directly to the evaluation data in `results/final/metrics.csv`.
 
 **Table 5.3 — Paired-bootstrap significance check, Full Pipeline − Vanilla-RAG (2,000 resamples, seed = 42)**
 
 | Metric | Mode | Mean difference | 95% CI of difference | Distinguishable from zero? |
 |-------------------|------------|-----------------:|-----------------|:------------------------:|
 | Citation groundedness | Visible | +0.020 | [0.000, 0.050] | **No** |
-| Citation groundedness | Strict | +0.010 | [0.000, 0.030] | **No** |
-| Entity groundedness | Visible | +0.270 | [0.160, 0.380] | **Yes** |
-| Entity groundedness | Strict | +0.190 | [0.080, 0.310] | **Yes** |
+| Citation groundedness | Strict | +0.030 | [0.000, 0.070] | **No** |
+| Entity groundedness | Visible | +0.300 | [0.180, 0.410] | **Yes** |
+| Entity groundedness | Strict | +0.160 | [0.050, 0.270] | **Yes** |
 
 This is reported plainly because it changes what can honestly be claimed: **the citation-groundedness advantage of Full Pipeline over Vanilla-RAG, taken at face value in Table 5.1, is not statistically distinguishable from sampling noise at n = 50.** The entity-groundedness advantage, by contrast, is real and substantial under the same test. A report that quoted only the point estimates in Table 5.1 without this check would be technically accurate but would overstate what the citation-groundedness numbers actually support — which is exactly the kind of gap between "the numbers are correct" and "the claim built on them is correct" that this project's audit process (Section 5.7) was designed to catch, applied here to the report's own prose rather than to the pipeline's code.
 
 ## 5.6 Qualitative Evidence Trail
 
-Figure 5.4 shows one representative evidence trail: patient `row_0025`'s retrieved path connects the patient node through a chain of curated and literature-sourced edges to `dementia (disease)`, with each edge labelled by its claim ID. Every edge in this diagram corresponds to a `Claim` object with a resolvable, human-readable gloss (Chapter 3, Section 3.5) — reading the diagram and reading the underlying `Claim` list are equivalent, which is the auditability property this project set out to build (Chapter 1, Section 1.2) made visible at a glance.
+Figure 5.4 shows one representative evidence trail: patient `row_0035` (a CDR = 0.5 "Converted" case, MMSE 27, nWBV 0.70) is linked by eight claims through `cerebral cortical atrophy` and `cognitive disorder` onward into literature-sourced neighbours such as `frontotemporal dementia` and `amnestic disorder`, with each edge labelled by its claim ID. The `cognitive disorder` link (C0006) is itself a product of the Round-8 node-mapping fix (Section 5.7): before that fix this mild-tier patient linked to nothing and would have contributed a hard zero to the groundedness average. Every edge in the diagram corresponds to a `Claim` object with a resolvable, human-readable gloss (Chapter 3, Section 3.5) — reading the diagram and reading the underlying `Claim` list are equivalent, which is the auditability property this project set out to build (Chapter 1, Section 1.2) made visible at a glance.
 
-![Figure 5.4 — Representative evidence-trail diagram for patient row_0025: patient → claim → knowledge-graph path → source, with claim IDs on every edge.](figures/fig5_4_evidence_trail.png)
+![Figure 5.4 — Representative evidence-trail diagram for patient row_0035: patient → claim → knowledge-graph path → source, with claim IDs on every edge.](figures/fig5_4_evidence_trail.png)
 
 ## 5.7 Independent Audit Process
 
-The pipeline and its evaluation code were subjected to seven rounds of independent adversarial audit before the results above were accepted as final. This process is reported in full, including the rounds in which real defects were found in a version of the pipeline an earlier round had already signed off as complete, because the alternative — reporting only the final, clean numbers — would misrepresent how those numbers were actually arrived at. Table 5.5 summarises all seven rounds; the complete technical detail for each is maintained in the project's own verification report.
+The pipeline and its evaluation code were subjected to eight rounds of independent adversarial audit before the results above were accepted as final. This process is reported in full, including the rounds in which real defects were found in a version of the pipeline an earlier round had already signed off as complete, because the alternative — reporting only the final, clean numbers — would misrepresent how those numbers were actually arrived at. Table 5.5 summarises all eight rounds; the complete technical detail for each is maintained in the project's own verification report.
 
-**Table 5.5 — Summary of the seven independent audit rounds**
+**Table 5.5 — Summary of the eight independent audit rounds**
 
 | Round | Focus | Key finding |
-|----------:|---------------------|-------------------------------------------------|
+|----------:|---------------------|---------------------------------------------------|
 | 1 | Structural check: fresh-environment run, data/LLM-call authenticity, mocking search | Passed structurally; flagged for deeper metric-level scrutiny |
 | 2 | Metric computation and graph density | Groundedness measured citation-tag presence, not factual accuracy; Vanilla-RAG's scoring silently filtered failing sentences before scoring; the "2-hop" PrimeKG subgraph was ~ 50% of all PrimeKG edges; n = 3 evaluation had no statistical power |
 | 3 | Remediation of Round 2 | Entity-groundedness metric added; Vanilla-RAG filtering leak removed; hub pruning + relation allowlist reduced the subgraph from 4.09M to 20,988 edges; evaluation rescaled to n = 50 |
 | 4 | Diagnostic-metric independence | Diagnostic scores were derived from the same aggregation function as citation groundedness, structurally disadvantaging LLM-only |
-| 5 | Remediation and final findings (at the time) | Diagnostic prediction decoupled into an independent structured field; a stricter run revealed diagnostic accuracy collapses once CDR is withheld; 42% no-evidence rate documented |
+| 5 | Remediation and final findings (at the time) | Diagnostic prediction decoupled into an independent structured field; a stricter run revealed diagnostic accuracy drops sharply once CDR is withheld; 42% no-evidence rate documented |
 | 6 | Independent validation, requested explicitly rather than re-confirming Round 5 | Found that `results/final/` had silently regressed to an n = 5 run (a hardcoded debugging constant left in place); fixed and re-ran at n = 50 with checkpointing and bootstrap CIs added |
 | 7 | Independent validation of Round 6's own conclusions | Found that the DALK literature graph had **never actually been merged** into the evaluation graph despite being described as such throughout; found that "strict mode" **only redacted the prompt summary**, not the retrieved-claims channel, so CDR could still leak through; both fixed, plus two further defects (non-idempotent patient anchoring; a 10-fold graph-density increase from the DALK merge that made retrieval combinatorially slow) found while implementing the first two fixes |
+| 8 | Root-cause analysis of the strict-mode AUROC = 0.500 result and the high no-evidence rate | Found the AUROC collapse was a **prompt-engineering artefact**: a literal `"risk_score": 0.85` example in every prompt template was copied verbatim for all patients once CDR was withheld, forcing a constant score (AUROC 0.500 by construction), not a genuine absence of signal. Found a second defect: the most common patient severity tier (CDR = 0.5 / mild) mapped only to `cognitive impairment`, a node **absent from the merged graph**, so those patients silently received no evidence link. Fixed both (removed the anchor and added an MMSE/nWBV scoring rubric; remapped the mild tier to the real `cognitive disorder` node) and added a leakage-proof deterministic MMSE/nWBV AUROC as an auditable diagnostic baseline. Strict-mode LLM AUROC recovered from 0.500 to 0.64–0.74; visible-mode no-evidence rate fell from 64% to 42% |
 
-Two observations about this table are worth stating directly. First, Rounds 6 and 7 were not a matter of tightening an already-correct evaluation — they found that the *previous* round's own "final" results were built on a graph that did not contain what it claimed to contain, and on a strict-mode ablation that did not actually withhold what it claimed to withhold. Second, every number reported in Section 5.2–5.6 above is from the *post-Round-7* run; no number in this chapter predates the corrections that round made.
+Two observations about this table are worth stating directly. First, Rounds 6 through 8 were not a matter of tightening an already-correct evaluation — each found that the *previous* round's own "final" results were built on a graph that did not contain what it claimed to contain, on a strict-mode ablation that did not actually withhold what it claimed to withhold, or on a diagnostic number that was a degenerate artefact of a prompt bug rather than a real measurement. Second, every number reported in Section 5.2–5.6 above is from the *post-Round-8* run; no number in this chapter predates the corrections that round made.
 
 ## 5.8 Strengths, Weaknesses, and Limitations
 
-**Strengths.** The claim-level provenance mechanism works as designed: when evidence exists, Full Pipeline's citation and entity groundedness are both close to their theoretical maximum (Section 5.4), and every cited claim is traceable to a specific graph edge with a deterministically-generated gloss (Section 5.6). The verification pass reliably catches fabricated claim IDs (confirmed by a dedicated acceptance test, Chapter 4, Section 4.6) without requiring a trained model to do so. The evaluation methodology itself — paired-bootstrap significance testing (Section 5.5), a genuinely ablated label-withholding condition (Section 5.7, Round 7), and a fully reproducible single-command evaluation run — is more statistically careful than is typical for a project of this scope.
+**Strengths.** The claim-level provenance mechanism works as designed: when evidence exists, Full Pipeline's citation groundedness is perfect and its entity groundedness is high (Section 5.4), and every cited claim is traceable to a specific graph edge with a deterministically-generated gloss (Section 5.6). The verification pass reliably catches fabricated claim IDs (confirmed by a dedicated acceptance test, Chapter 4, Section 4.6) without requiring a trained model to do so. On the diagnostic side, the deterministic MMSE/nWBV risk score provides a leakage-proof AUROC of 0.790 that is invariant to label withholding (Section 5.3) — an auditable diagnostic baseline that does not depend on a stochastic model call. The evaluation methodology itself — paired-bootstrap significance testing (Section 5.5), a genuinely ablated label-withholding condition (Section 5.7, Round 7), a leakage-proof deterministic diagnostic baseline (Round 8), and a fully reproducible single-command evaluation run — is more statistically careful than is typical for a project of this scope.
 
 **Weaknesses and limitations.**
 
-- **Coverage.** 64% (visible) to 68% (strict) of the evaluated cohort produced no candidate graph evidence at all. Even with PrimeKG and DALK genuinely combined, the resulting graph's disease-, gene-, and literature-centric vocabulary does not map cleanly onto OASIS-style tabular clinical attributes for a majority of patients.
-- **Diagnostic accuracy is not currently trustworthy.** As established in Section 5.3, the pipeline's apparent diagnostic performance is substantially a function of a label-correlated field being visible to the model, not of graph-grounded reasoning.
-- **The model's structured-output diversity is low.** Under strict prompting, `medgemma:4b` frequently collapses to a single, constant risk score across all patients, suggesting it is anchoring on the prompt's own few-shot example value rather than reasoning from the (admittedly reduced) input it retains.
+- **Coverage.** 42% (visible) to 62% (strict) of the evaluated cohort produced no candidate graph evidence at all. This is a substantial improvement over the pre-Round-8 figures (64% / 68%), but even with PrimeKG and DALK genuinely combined and the mild-tier mapping corrected, the resulting graph's disease-, gene-, and literature-centric vocabulary still does not map cleanly onto OASIS-style tabular clinical attributes for a large minority of patients.
+- **The LLM's own diagnostic accuracy remains modest and partly label-dependent.** As established in Section 5.3, the LLM's high visible-mode AUROC is substantially inflated by CDR leakage; its genuine, label-withheld performance (0.64–0.74) is real but modest, and is exceeded by the simple deterministic MMSE/nWBV score (0.790). The pipeline's defensible diagnostic signal comes from the deterministic reading of clinical fields, not from the language model's own risk estimate.
+- **The small model is a coarse risk quantiser.** Even after the constant-output bug was fixed (Round 8), `medgemma:4b` maps the continuous MMSE/nWBV signal onto only a handful of discrete risk values, which is why its strict-mode AUROC (0.64–0.74) falls short of the deterministic score (0.790) computed from the very same fields.
 - **Entity groundedness relies on exact-substring matching**, with no synonym or paraphrase tolerance, which likely undercounts true semantic alignment for both RAG conditions to some degree.
-- **Not all headline comparisons are statistically supported.** As shown in Section 5.5, the citation-groundedness gap between Full Pipeline and Vanilla-RAG — while numerically present in every reported run — does not clear a paired-bootstrap significance check at this sample size, and should not be presented as a robust finding on its own.
+- **Not all headline comparisons are statistically supported.** As shown in Section 5.5, the citation-groundedness gap between Full Pipeline and Vanilla-RAG — while numerically present in every reported run — does not clear a paired-bootstrap significance check at this sample size, and should not be presented as a robust finding on its own. (The entity-groundedness gap does clear it.)
 - **Sample size.** n = 50, drawn from a single tabular dataset, is adequate to move past a smoke-test scale but remains modest; the width of the confidence intervals throughout this chapter should be read as a direct consequence of this, not as a formatting choice.
 
 These limitations are stated here, rather than in a shorter, softer form in Chapter 6, because a report whose limitations section undersells what its own results actually show would replicate exactly the failure mode — an explanation more confident than its evidence supports — that this entire project set out to prevent.
@@ -728,9 +747,9 @@ These limitations are stated here, rather than in a shorter, softer form in Chap
 
 This project set out to answer whether a knowledge-graph-grounded LLM pipeline could produce a patient-specific Alzheimer's disease explanation in which every factual sentence is traceable to a cited graph edge, and whether that traceability — and the pipeline's apparent diagnostic usefulness — would survive honest, statistically-careful scrutiny rather than only architectural inspection. The implemented pipeline anchors individual patients into a genuinely combined PrimeKG + DALK knowledge graph, materialises retrieved evidence as deterministic `Claim` objects before any language generation occurs, constrains a locally-hosted LLM to compose only from that claim set with per-sentence citations, and verifies every citation with a plain, non-learned set-membership check.
 
-The evaluation in Chapter 5 supports the core claim-level provenance contribution directly: when the knowledge graph supplies any evidence at all, the Full Pipeline condition achieves near-perfect citation groundedness (1.00) and substantially higher entity-level factual alignment (0.92) than a Vanilla-RAG baseline (0.17) on the same patients, and this entity-groundedness advantage is confirmed by a paired-bootstrap significance check, not just a point estimate. The evaluation equally does not support two claims a less careful report might have made: that the pipeline's citation-groundedness edge over Vanilla-RAG is a distinguishable finding at n = 50 (it is not, by the same statistical test), and that the pipeline's diagnostic-accuracy numbers reflect genuine reasoning over graph evidence (they do not — both AUROC of 0.85 and of 0.93 collapse to chance once a label-correlated clinical field is genuinely withheld).
+The evaluation in Chapter 5 supports the core claim-level provenance contribution directly: when the knowledge graph supplies any evidence at all, the Full Pipeline condition achieves perfect citation groundedness (1.00) and substantially higher entity-level factual alignment (0.90) than a Vanilla-RAG baseline (0.38) on the same 29 patients, and this entity-groundedness advantage is confirmed by a paired-bootstrap significance check, not just a point estimate. The evaluation equally does not support two claims a less careful report might have made: that the pipeline's citation-groundedness edge over Vanilla-RAG is a distinguishable finding at n = 50 (it is not, by the same statistical test), and that the language model's *own* headline diagnostic numbers reflect genuine reasoning over patient evidence (they do not — the LLM's high label-visible AUROC of 0.92–0.98 is substantially inflated by leakage of the label-correlated CDR field, dropping to 0.64–0.74 once that field is genuinely withheld). What the evaluation *does* support diagnostically is narrower and honest: a deterministic reading of the non-label MMSE/nWBV fields achieves an AUROC of 0.79 that is invariant to label withholding, and this — not the language model's self-reported score — is the diagnostic signal the system can legitimately claim.
 
-A substantial part of this project's actual contribution turned out to be procedural rather than architectural: the seven-round audit process (Chapter 5, Section 5.7) repeatedly found that an earlier round's "final, verified" results rested on defects that had gone unnoticed — a knowledge-graph merge that had silently never executed, and a label-withholding condition that had not actually withheld the label from every channel the model could see it through. Reporting this process in full, including the rounds that overturned an earlier round's own conclusions, is treated here as part of the research contribution rather than as a footnote, in keeping with the transparency objective stated in Chapter 1.
+A substantial part of this project's actual contribution turned out to be procedural rather than architectural: the eight-round audit process (Chapter 5, Section 5.7) repeatedly found that an earlier round's "final, verified" results rested on defects that had gone unnoticed — a knowledge-graph merge that had silently never executed, and a label-withholding condition that had not actually withheld the label from every channel the model could see it through. Reporting this process in full, including the rounds that overturned an earlier round's own conclusions, is treated here as part of the research contribution rather than as a footnote, in keeping with the transparency objective stated in Chapter 1.
 
 ## 6.2 Answers to the Research Questions
 
@@ -802,7 +821,7 @@ src/main.py             Single-patient / small-cohort CLI entry point
 src/run_final.py        Canonical full-cohort evaluation entry point
 tests/                  376 automated tests, mirroring the src/ structure
 results/final/          metrics.csv, metrics_summary.md, figures, case studies
-docs/VERIFICATION_REPORT.md   Full seven-round audit history
+docs/VERIFICATION_REPORT.md   Full eight-round audit history
 docs/PROJECT_CONTEXT.md        Original build specification
 ```
 

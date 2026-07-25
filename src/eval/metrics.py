@@ -66,6 +66,14 @@ class MetricsTable:
     specificity: float | None
     groundedness_ci: tuple[float, float] | None = None
     auroc_ci: tuple[float, float] | None = None
+    # AUROC of the deterministic MMSE/nWBV risk score (see
+    # ``deterministic_risk_score``). Reported alongside the LLM-derived AUROC
+    # so the two can be compared directly: the deterministic score never sees
+    # the label (CDR/Group), so its AUROC is identical in label-visible and
+    # label-withheld modes, isolating how much genuine diagnostic signal the
+    # small LLM leaves unused.
+    auroc_deterministic: float | None = None
+    auroc_deterministic_ci: tuple[float, float] | None = None
 
 
 # ── Per-patient metrics ───────────────────────────────────────────────────────
@@ -123,6 +131,70 @@ def coverage(verified, claims) -> float:
 
     cited_and_valid = cited & valid_ids
     return len(cited_and_valid) / len(valid_ids)
+
+
+# ── Deterministic diagnostic risk score ───────────────────────────────────────
+
+# Weights are fixed a priori from clinical reasoning, NOT tuned on the
+# evaluation labels: MMSE is a validated cognitive screen and the dominant
+# dementia indicator, so it carries most of the weight; nWBV (a single-timepoint
+# structural measure) is a lighter secondary cue. Neither is the diagnostic
+# label (Group) nor its clinical proxy (CDR), so this score is leakage-free and
+# is, by construction, identical in label-visible and label-withheld modes.
+_MMSE_WEIGHT: float = 0.75
+_NWBV_WEIGHT: float = 0.25
+_NWBV_HIGH: float = 0.80   # nWBV at/above this contributes no atrophy risk
+_NWBV_LOW: float = 0.60    # nWBV at/below this contributes maximal atrophy risk
+
+
+def deterministic_risk_score(
+    mmse: float | None,
+    nwbv: float | None,
+) -> float:
+    """
+    Compute a transparent, deterministic Alzheimer's risk score in [0, 1] from a
+    patient's MMSE and nWBV — the two non-label clinical fields retained even in
+    label-withheld ("strict") mode.
+
+    This is the auditable counterpart to the LLM's self-reported ``risk_score``:
+    it uses a fixed, documented formula rather than a stochastic model call, so
+    its diagnostic AUROC does not depend on prompt quality or model temperature
+    and cannot silently collapse to a constant. Because it never reads CDR/Group,
+    its value is identical whether or not those fields are withheld.
+
+    Mapping (each sub-score is a monotone, clipped linear ramp):
+      - MMSE 30 → 0.0 risk, MMSE 0 → 1.0 risk       (lower MMSE = higher risk)
+      - nWBV ≥ 0.80 → 0.0 risk, nWBV ≤ 0.60 → 1.0   (lower volume = higher risk)
+    Missing fields are dropped and the remaining weight renormalised; if both are
+    missing the score defaults to 0.5 (maximally uninformative).
+
+    Parameters
+    ----------
+    mmse : Mini-Mental State Examination score (0–30), or None
+    nwbv : normalized whole-brain volume, or None
+
+    Returns
+    -------
+    float in [0.0, 1.0]
+    """
+    parts: list[float] = []
+    weights: list[float] = []
+
+    if mmse is not None:
+        mmse_risk = min(max((30.0 - float(mmse)) / 30.0, 0.0), 1.0)
+        parts.append(mmse_risk)
+        weights.append(_MMSE_WEIGHT)
+
+    if nwbv is not None:
+        span = _NWBV_HIGH - _NWBV_LOW
+        nwbv_risk = min(max((_NWBV_HIGH - float(nwbv)) / span, 0.0), 1.0)
+        parts.append(nwbv_risk)
+        weights.append(_NWBV_WEIGHT)
+
+    if not parts:
+        return 0.5
+
+    return round(sum(p * w for p, w in zip(parts, weights)) / sum(weights), 4)
 
 
 # ── Population-level metrics ──────────────────────────────────────────────────
@@ -280,6 +352,8 @@ def compute_metrics_table(
     # Suppress AUROC / sensitivity / specificity when n is too small.
     # n < MIN_AUROC_N means the metric has no statistical meaning.
     auroc_ci = None
+    auroc_deterministic = None
+    auroc_deterministic_ci = None
     if n < MIN_AUROC_N:
         log.warning(
             "MetricsTable[%s]: n=%d < MIN_AUROC_N=%d — "
@@ -310,14 +384,25 @@ def compute_metrics_table(
                 sens, spec = None, None
             else:
                 auroc_ci = _bootstrap_auroc_ci(lbls, scores)
+
+            # Parallel AUROC from the deterministic MMSE/nWBV risk score.
+            det_scores = [
+                r.deterministic_risk_score
+                for r in results
+                if r.patient_id in patient_labels
+            ]
+            auroc_deterministic = auroc(lbls, det_scores)
+            if auroc_deterministic is not None:
+                auroc_deterministic_ci = _bootstrap_auroc_ci(lbls, det_scores)
         else:
             auc, sens, spec = None, None, None
 
     log.info(
         "MetricsTable[%s]: n=%d  g=%.3f  h=%.3f  sem_g=%.3f  cov=%.3f  "
-        "auroc=%s  sens=%s  spec=%s",
+        "auroc=%s  auroc_det=%s  sens=%s  spec=%s",
         condition, n, mean_g, mean_h, mean_sem_g, mean_c,
         f"{auc:.3f}" if auc is not None else "N/A",
+        f"{auroc_deterministic:.3f}" if auroc_deterministic is not None else "N/A",
         f"{sens:.3f}" if sens is not None else "N/A",
         f"{spec:.3f}" if spec is not None else "N/A",
     )
@@ -335,6 +420,8 @@ def compute_metrics_table(
         specificity=spec,
         groundedness_ci=groundedness_ci,
         auroc_ci=auroc_ci,
+        auroc_deterministic=auroc_deterministic,
+        auroc_deterministic_ci=auroc_deterministic_ci,
     )
 
 

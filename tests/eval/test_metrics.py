@@ -20,6 +20,7 @@ from src.eval.metrics import (
     bootstrap_ci,
     compute_metrics_table,
     coverage,
+    deterministic_risk_score,
     groundedness_score,
     hallucination_rate,
     print_metrics_table,
@@ -255,7 +256,8 @@ class TestComputeMetricsTable:
     """Uses a minimal stub BaselineResult to avoid importing baselines."""
 
     class _FakeResult:
-        def __init__(self, pid, cond, g, h, cov, conf, diag="unknown", risk=0.0):
+        def __init__(self, pid, cond, g, h, cov, conf, diag="unknown", risk=0.0,
+                     det_risk=0.5):
             self.patient_id = pid
             self.condition = cond
             self.groundedness_score = g
@@ -264,6 +266,7 @@ class TestComputeMetricsTable:
             self.confidence = conf
             self.predicted_diagnosis = diag
             self.predicted_risk_score = risk
+            self.deterministic_risk_score = det_risk
             self.n_candidate_claims = 10
             self.claims = [1, 2, 3]
 
@@ -332,6 +335,58 @@ class TestComputeMetricsTable:
         table = compute_metrics_table(results, labels)
         for field in ("mean_groundedness", "mean_hallucination_rate", "mean_coverage", "mean_semantic_groundedness"):
             assert isinstance(getattr(table, field), float)
+
+
+# ── Tests: deterministic_risk_score ───────────────────────────────────────────
+
+class TestDeterministicRiskScore:
+    def test_bounds(self):
+        """Score is always within [0, 1] across the full MMSE/nWBV range."""
+        for mmse in range(0, 31):
+            for nwbv in (0.55, 0.65, 0.72, 0.80, 0.90):
+                s = deterministic_risk_score(float(mmse), nwbv)
+                assert 0.0 <= s <= 1.0
+
+    def test_monotonic_in_mmse(self):
+        """Lower MMSE must not produce a lower risk (holding nWBV fixed)."""
+        prev = -1.0
+        for mmse in range(30, -1, -1):   # high → low MMSE
+            s = deterministic_risk_score(float(mmse), 0.75)
+            assert s >= prev - 1e-9, f"non-monotonic at MMSE={mmse}"
+            prev = s
+
+    def test_monotonic_in_nwbv(self):
+        """Lower nWBV must not produce a lower risk (holding MMSE fixed)."""
+        prev = -1.0
+        for nwbv in [0.85, 0.80, 0.75, 0.70, 0.65, 0.60, 0.55]:  # high → low
+            s = deterministic_risk_score(20.0, nwbv)
+            assert s >= prev - 1e-9, f"non-monotonic at nWBV={nwbv}"
+            prev = s
+
+    def test_low_mmse_high_risk(self):
+        assert deterministic_risk_score(3.0, 0.65) > 0.5
+
+    def test_normal_low_risk(self):
+        assert deterministic_risk_score(30.0, 0.82) < 0.15
+
+    def test_missing_both_is_neutral(self):
+        assert deterministic_risk_score(None, None) == 0.5
+
+    def test_missing_one_uses_other(self):
+        """A single available field still yields a valid, sensible score."""
+        assert deterministic_risk_score(2.0, None) > 0.5     # very low MMSE
+        assert deterministic_risk_score(None, 0.62) > 0.5    # low brain volume
+        assert deterministic_risk_score(30.0, None) < 0.15   # normal MMSE
+
+    def test_ignores_label_fields(self):
+        """The function signature admits only MMSE/nWBV — never CDR/Group.
+
+        This guards the leakage-free property: the score cannot depend on the
+        label or its clinical proxy because they are not inputs at all.
+        """
+        import inspect
+        params = set(inspect.signature(deterministic_risk_score).parameters)
+        assert params == {"mmse", "nwbv"}
 
 
 # ── Tests: print_metrics_table ────────────────────────────────────────────────

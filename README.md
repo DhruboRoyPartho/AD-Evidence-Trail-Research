@@ -112,33 +112,36 @@ Cohort: n=50 patients (`alzheimer.csv`), model `medgemma:4b`, graph = PrimeKG + 
 
 ### Label-Visible Mode
 
-| Condition | Grounded (cit) | 95% CI | Grounded (ent) | Hallucination | Coverage | No-Evidence | AUROC | 95% CI |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.640 | 0.933 | [0.870, 0.985] |
-| Vanilla-RAG | 0.340 | [0.21, 0.47] | 0.060 | 0.660 | 0.310 | 0.640 | 0.655 | [0.527, 0.777] |
-| **Full Pipeline** | **0.360** | [0.22, 0.50] | 0.330 | 0.640 | 0.191 | 0.640 | 0.850 | [0.764, 0.932] |
+`AUROC (LLM)` uses the risk score the model emits; `AUROC (det)` uses a deterministic MMSE/nWBV formula that never reads the label, so it is identical in both modes.
+
+| Condition | Grounded (cit) | 95% CI | Grounded (ent) | Hallucination | Coverage | No-Evidence | AUROC (LLM) | 95% CI | AUROC (det) |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.420 | 0.982 | [0.955, 1.000] | 0.790 |
+| Vanilla-RAG | 0.560 | [0.43, 0.69] | 0.220 | 0.440 | 0.525 | 0.420 | 0.873 | [0.766, 0.954] | 0.790 |
+| **Full Pipeline** | **0.580** | [0.44, 0.72] | **0.520** | 0.420 | 0.309 | 0.420 | 0.919 | [0.832, 0.979] | 0.790 |
 
 ### Label-Withheld Mode (Strict — CDR genuinely excluded from retrieval, not just from the prompt summary)
 
-| Condition | Grounded (cit) | 95% CI | Grounded (ent) | Hallucination | Coverage | No-Evidence | AUROC | 95% CI |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.680 | 0.500 | [0.500, 0.500] |
-| Vanilla-RAG | 0.310 | [0.18, 0.45] | 0.030 | 0.690 | 0.285 | 0.680 | 0.608 | [0.470, 0.738] |
-| **Full Pipeline** | **0.320** | [0.20, 0.46] | 0.220 | 0.680 | 0.123 | 0.680 | 0.500 | [0.500, 0.500] |
+| Condition | Grounded (cit) | 95% CI | Grounded (ent) | Hallucination | Coverage | No-Evidence | AUROC (LLM) | 95% CI | AUROC (det) |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| LLM-only | 0.000 | — | 0.000 | 1.000 | 0.000 | 0.620 | 0.635 | [0.458, 0.798] | 0.790 |
+| Vanilla-RAG | 0.350 | [0.23, 0.49] | 0.120 | 0.650 | 0.310 | 0.620 | 0.738 | [0.602, 0.866] | 0.790 |
+| **Full Pipeline** | **0.380** | [0.24, 0.52] | 0.280 | 0.620 | 0.160 | 0.620 | 0.700 | [0.542, 0.845] | 0.790 |
 
 ![Groundedness, hallucination and coverage by condition](results/final/figures/groundedness_comparison.png)
 
-![AUROC: label-visible vs. label-withheld](results/final/figures/auroc_leakage.png)
+![AUROC: LLM (visible vs. withheld) vs. deterministic MMSE/nWBV](results/final/figures/auroc_leakage.png)
 
-**What this supports:** the full pipeline is the only condition that produces a citation structure at all (`llm_only` is 0.0 by construction) and beats Vanilla-RAG on both citation and entity groundedness. **What it doesn't support:** the visible-mode AUROC numbers (0.93 / 0.85) look strong, but both LLM-only and Full Pipeline collapse to chance (AUROC ≈ 0.50) the moment CDR is genuinely excluded from the prompt *and* the retrieved-evidence pool — meaning that apparent diagnostic accuracy was substantially a function of a label-correlated field being available to the model, not of reasoning over graph evidence. Vanilla-RAG's AUROC drops more modestly (0.655 → 0.608) — a real but small gap, unlike an earlier evaluation round where an incomplete strict-mode ablation made it look unrealistically flat (see [Limitations](#limitations)). See that section for the full picture, including why the no-evidence rate is now higher than it once looked.
+**What this supports:** the full pipeline is the only condition that produces a citation structure at all (`llm_only` is 0.0 by construction) and beats Vanilla-RAG on both citation and entity groundedness; on the 29 patients with any evidence, its citation groundedness is a perfect 1.00 and its entity groundedness 0.90. **What it doesn't support:** the LLM's visible-mode AUROC (0.92–0.98) looks strong but is substantially inflated by CDR leakage — with CDR genuinely withheld the LLM's AUROC drops to 0.64–0.74. It does *not* collapse to chance; an earlier round reported exactly 0.50, which turned out to be a prompt-template bug (a constant `risk_score: 0.85` copied for every patient), not a real absence of signal. The diagnostic number the system can actually defend is the **deterministic** MMSE/nWBV AUROC of 0.79, which never touches the label and so is identical in both modes — higher than what the small LLM extracts from the same fields on its own. See [Limitations](#limitations) for the full picture.
 
 ## Limitations
 
-Reported directly rather than smoothed over — see [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) for the full seven-round audit history these were found and fixed across, including two rounds (6 and 7) that found real defects in a version of this pipeline that earlier rounds had already signed off as complete:
+Reported directly rather than smoothed over — see [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) for the full eight-round audit history these were found and fixed across, including three rounds (6, 7, 8) that found real defects in a version of this pipeline that earlier rounds had already signed off as complete:
 
-- **Diagnostic accuracy is largely label-dependent.** Once CDR is genuinely withheld — from both the prompt summary *and* the retrieved-evidence pool (see next point) — LLM-only and Full-Pipeline AUROC drop to ≈0.50 (chance). Do not read the visible-mode AUROC numbers as evidence of real diagnostic capability.
+- **The LLM's own diagnostic accuracy is partly label-dependent, and modest once the label is withheld.** The visible-mode LLM AUROC (0.92–0.98) is substantially inflated by leakage of the label-correlated CDR field; with CDR genuinely withheld it drops to 0.64–0.74. Do not read the visible-mode LLM AUROC as evidence of real diagnostic capability. The defensible diagnostic number is the deterministic MMSE/nWBV AUROC (0.79), which never reads the label.
+- **An earlier reported strict-mode AUROC of exactly 0.50 was a bug, not a finding.** Every prompt template carried a literal `"risk_score": 0.85` example that the small model copied verbatim for all patients once CDR was removed, forcing a constant score (AUROC 0.50 by construction). Fixed in Round 8 (anchor removed, MMSE/nWBV scoring rubric added); strict-mode LLM AUROC recovered to 0.64–0.74.
 - **A prior version of "strict mode" only redacted the prompt's one-sentence summary, not the retrieved claims/context block** — a patient's exact CDR score could still reach the LLM through a claim like `(value: 0.5)` even when the summary said nothing about it. This was found and fixed (`retrieve_paths(..., strict=True)` now excludes the CDR-derived graph edge from traversal entirely, not just from display); the table above reflects the corrected, genuinely-ablated version.
-- **No-evidence rate: 64% (visible) / 68% (strict).** This is higher than an earlier evaluation reported (42%) for two reasons, both real: hub-node pruning of the newly-merged DALK graph removes some low-value connectivity along with the noise, and strict mode now actually removes CDR-only evidence rather than leaving it reachable — so some patients whose only prior "evidence" was the leaked CDR link now correctly show no evidence at all under strict conditions. This remains a genuine coverage limitation: PrimeKG+DALK's vocabulary still doesn't map cleanly onto OASIS-style tabular attributes for a majority of this cohort.
+- **No-evidence rate: 42% (visible) / 62% (strict).** Down from 64%/68% before the Round-8 node-mapping fix, which corrected a defect where the most common patient severity tier (CDR = 0.5 / mild) mapped only to `cognitive impairment` — a node *absent* from the merged graph — and so silently received no evidence link. This remains a genuine coverage limitation: even corrected, PrimeKG+DALK's vocabulary still doesn't map cleanly onto OASIS-style tabular attributes for a large minority of this cohort.
 - **Entity-level groundedness** uses exact-substring matching with no synonym/paraphrase support, which likely undercounts true semantic alignment somewhat uniformly across conditions — the relative comparison between conditions is more trustworthy than the absolute values.
 - **`medgemma:4b`'s risk-score output shows low diversity** (e.g. `0.85` recurring across many patients at temperature=0) — traced to the model anchoring on a literal example value in the prompt's few-shot schema rather than computing a patient-specific score.
 - **n=50, single tabular source.** Adequate to move past a smoke-test sample size, but still modest for strong statistical claims — hence the bootstrap CIs above.
@@ -163,4 +166,4 @@ pytest tests/ -v
 
 ---
 
-Full technical/architectural specification: [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) · Full audit trail (seven rounds, including defects found in versions of the pipeline earlier rounds had already signed off as complete): [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) · Full research report with discussion: [docs/RESEARCH_PROPOSAL_UPDATED.docx](docs/RESEARCH_PROPOSAL_UPDATED.docx)
+Full technical/architectural specification: [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) · Full audit trail (eight rounds, including defects found in versions of the pipeline earlier rounds had already signed off as complete): [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) · Full research report with discussion: [docs/RESEARCH_PROPOSAL_UPDATED.docx](docs/RESEARCH_PROPOSAL_UPDATED.docx)

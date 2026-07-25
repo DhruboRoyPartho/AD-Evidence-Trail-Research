@@ -164,7 +164,8 @@ class TestMmseToCandidates:
         (5,  "dementia (disease)"),
         (15, "dementia (disease)"),
         (20, "dementia (disease)"),
-        (25, "cognitive impairment"),
+        (25, "cognitive disorder"),   # mild tier: real graph node (was the
+                                      # absent "cognitive impairment")
         (29, None),   # normal — empty list
         (30, None),
     ])
@@ -181,6 +182,18 @@ class TestMmseToCandidates:
         for score in range(0, 31):
             result = _mmse_to_candidates(score)
             assert isinstance(result, list)
+
+    def test_mild_tier_targets_real_graph_node(self):
+        """Round 8 regression: the mild MMSE/CDR tier must offer
+        'cognitive disorder' (a node that exists in the merged graph) rather
+        than only 'cognitive impairment' (which does not), so mild patients
+        actually receive an evidence link instead of silently getting none."""
+        assert "cognitive disorder" in _mmse_to_candidates(25)
+        assert "cognitive disorder" in _cdr_to_candidates(0.5)
+        # 'cognitive impairment' may remain as a defensive fallback, but must
+        # never be the sole (and therefore unmatchable) candidate.
+        assert _mmse_to_candidates(25)[0] == "cognitive disorder"
+        assert _cdr_to_candidates(0.5)[0] == "cognitive disorder"
 
 
 # ── Tests: _cdr_to_candidates ─────────────────────────────────────────────────

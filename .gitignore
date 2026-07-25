@@ -149,3 +149,6 @@ data/dalk/
 ~$*.docx
 ~$*.doc
 ~$*.xlsx
+
+# Private study / defense-prep sheet (not part of the deliverable)
+academic_report/DEFENSE_SHEET.md
